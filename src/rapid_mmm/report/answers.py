@@ -36,7 +36,7 @@ def __getattr__(name: str):
 # Actions (catalogue: ``ans.act.<name>``), written to follow "Next step:"
 # (lower case, no full stop). These also say ", or run a test", once, after
 # whatever they are joined to.
-OR_TEST = {"vary", "proxy", "bring_back", "off_peak"}
+OR_TEST = {"vary", "vary_time", "proxy", "bring_back", "off_peak"}
 
 # The answers' words, by the English word grades.json holds. "None" reads
 # as a stray value on a slide: the report says "No test yet"; grades.json
@@ -80,6 +80,7 @@ class Ctx:
     entries: Mapping[str, Mapping]          # model -> grades.json channel entry
     model_info: Mapping[str, Mapping]       # model -> grades.json model entry
     match: re.Match | None = None
+    one_series: bool = False                # the data have one region or none, so no text names regions
 
     def ident(self, key):
         vals = [((e.get("components") or {}).get("identifiability") or {}).get("value") or {}
@@ -136,12 +137,18 @@ def _varies(ctx: Ctx) -> str:
     parts = []
     cv = [x for x in ctx.ident("within_geo_cv") if x is not None]
     if cv:
-        parts.append(t("ans.found.varies_by", span=_pct_span(cv)))
+        parts.append(t("ans.found.varies_by_week" if ctx.one_series else "ans.found.varies_by", span=_pct_span(cv)))
     narrowed = [((((e.get("components") or {}).get("identifiability") or {}).get("value") or {})
                  .get("prior_part") or {}).get("contraction") for e in ctx.entries.values()]
     if any(x is not None for x in narrowed):
         parts.append(t("ans.found.narrowed_by", span=_pct_span(narrowed)))
     return seq(*parts, sep=formats()["clause_break"]) if parts else t("ans.found.varies")
+
+
+def _barely_varies(ctx: Ctx) -> str:
+    # By the data, not by which of the two sentences the grades file holds:
+    # grades from before 0.12.3 say "within regions" of one series too.
+    return t("ans.found.barely_varies_week" if ctx.one_series else "ans.found.barely_varies")
 
 
 NARROWED, NOT_NARROWED = "ans.found.narrowed", "ans.found.not_narrowed"
@@ -242,7 +249,8 @@ EXACT: dict[tuple[str, str], Piece] = {
     ("checks", "the model's health is unknown"): Piece("health_unknown", "health_unknown", "rerun_health"),
     # 2. data
     ("data", "its spend varies enough to measure"): Piece("varies", _varies),
-    ("data", "its spend barely varies within regions"): Piece("barely_varies", "barely_varies", "vary"),
+    ("data", "its spend barely varies within regions"): Piece("barely_varies", _barely_varies, "vary"),
+    ("data", "its spend barely varies from week to week while on air"): Piece("barely_varies", _barely_varies, "vary"),
     ("data", "its spend variation couldn't be measured"): Piece("not_measured", "not_measured", "vary"),
     ("data", "on air in under 10% of weeks"): Piece("rarely_on_air", _on_air_rarely, "vary"),
     ("data", "the data didn't narrow the starting range"): Piece("data_say_little", "not_narrowed", "vary", minor=True),
@@ -398,11 +406,13 @@ def parse(q: str, reason: str) -> list[Piece]:
     return [p for p, _m in parse_matched(q, reason)]
 
 
-def _action(names: Sequence[str], low: str, *, one_engine: bool = False) -> str:
+def _action(names: Sequence[str], low: str, *, one_engine: bool = False, one_series: bool = False) -> str:
     """One action from several: "A, or run a test" and "B, or run a test"
     become "A, and B, or run a test"; repeats are said once. With
-    ``one_engine`` a test isn't offered: it can't raise the grade."""
-    names = list(dict.fromkeys(names))
+    ``one_engine`` a test isn't offered: it can't raise the grade. With
+    ``one_series`` spend varies over time only: a model of one series can't
+    see it vary by region."""
+    names = list(dict.fromkeys("vary_time" if one_series and a == "vary" else a for a in names))
     if not names:
         return ""
     said = seq(*(t(f"ans.act.{a}", name=low) for a in names), sep=formats()["list"]["clauses"])
@@ -419,15 +429,24 @@ def buying_line(grade: str, limit: float, limits_from: str = "default", *, test_
     return t(f"ans.buy.{grade if grade in ('A', 'B', 'C') else 'D'}", **said)
 
 
+def graded_one_series(models: Mapping[str, Mapping]) -> bool:
+    """Whether grades.json (its ``models``) says the data have one region or
+    none; files from before 0.12.3 don't say."""
+    return any((((c.get("components") or {}).get("identifiability") or {}).get("value") or {}).get("one_series")
+               for m in models.values() for c in (m.get("channels") or {}).values())
+
+
 def answer_block(h: Mapping, models: Mapping[str, Mapping], *, channel: str, lab: str, low: str,
                  lows: Callable[[Sequence[str]], str], engine: Mapping[str, str],
-                 limits_from: str = "default") -> dict | None:
+                 limits_from: str = "default", one_series: bool = False) -> dict | None:
     """The four rows, the grade, the buying line and the next steps of one
     channel's headline, in client words. None for a grades.json written
-    before the four questions, or an ungraded channel."""
+    before the four questions, or an ungraded channel. ``one_series``: the
+    data have one region or none (also read from the grades)."""
     qs = h.get("questions")
     if not qs or not h.get("roi_grade"):
         return None
+    one_series = one_series or graded_one_series(models)
     grade = h["roi_grade"]
     rows, fixes = [], {}
     for q in grades.QUESTIONS:
@@ -435,7 +454,7 @@ def answer_block(h: Mapping, models: Mapping[str, Mapping], *, channel: str, lab
         ms = [m for m in (a.get("models") or h.get("models") or []) if m in models]
         ctx = Ctx(low=low, lows=lows, engine=engine, models=ms,
                   entries={m: (models[m].get("channels") or {}).get(channel) or {} for m in ms},
-                  model_info={m: models[m] for m in ms})
+                  model_info={m: models[m] for m in ms}, one_series=one_series)
         pieces = parse_matched(q, a["reason"])
         shorts = [p.short for p, _ in pieces if p.short and not p.minor]
         if not shorts:
@@ -464,7 +483,7 @@ def answer_block(h: Mapping, models: Mapping[str, Mapping], *, channel: str, lab
         clauses = _merge_narrowing(list(dict.fromkeys(clauses)))
         at_grade = a["letter"] == grade and a["letter"] != "A"
         action = _action(["set_aside"] if aside else [p.action for p, _ in pieces if p.action], low,
-                         one_engine=grades.needs_second_engine(h))
+                         one_engine=grades.needs_second_engine(h), one_series=one_series)
         purposes = [] if aside else [t(f"ans.why.{p.purpose}") for p, _ in pieces if p.action and p.purpose]
         if at_grade and not action:
             raise InternalError(f"{channel}: the {q} answer holds the grade but has no client fix (report.answers)")

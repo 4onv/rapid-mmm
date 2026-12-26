@@ -89,14 +89,16 @@ def swap_pairs(diag: Mapping, model_infos: Mapping[str, Mapping]) -> dict[frozen
     return out
 
 
-def flagged_pair(q: Mapping, swaps: Mapping[frozenset, list]) -> str | None:
+def flagged_pair(q: Mapping, swaps: Mapping[frozenset, list], one_series: bool = False) -> str | None:
     """Why a diagnose_data pair counts as flagged under R3, or None: its
     within-region correlation after carryover is at least 0.7 and the regions
-    can't separate it, or the carryover_swap signal fires on it."""
+    can't separate it, or the carryover_swap signal fires on it.
+    ``one_series``: the data have one region or none, so none is named."""
     why = []
     r = abs(float((q.get("after_carryover") or {}).get("within_geo") or 0.0))
     if r >= grades.PAIR_AFTER_CARRYOVER_R and q.get("regions_cannot_separate"):
-        why.append(f"r {r:.2f} within regions after carryover, and the regions can't separate it")
+        why.append(f"r {r:.2f} after carryover" if one_series else
+                   f"r {r:.2f} within regions after carryover, and the regions can't separate it")
     models = swaps.get(frozenset((q["a"], q["b"])))
     if models:
         why.append("carryover swaps between chains in " + ", ".join(models))
@@ -113,14 +115,16 @@ def data_flags(diag: Mapping, swaps: Mapping[frozenset, list] | None = None) -> 
     swaps = swaps or {}
     vif_pairs = "vif-passes-but-pairs-are-inseparable" in (_check(diag, "collinearity.pairs").get("entries") or [])
     out: dict[str, dict] = {}
+    one = diag["data"].get("geos") == 1        # national data, or a file with one region
     for ch in diag["data"]["channels"]:
         mine = [q for q in pairs if ch in (q["a"], q["b"])]
         partners = sorted({q["b"] if q["a"] == ch else q["a"] for q in mine})
-        flagged = {(q["b"] if q["a"] == ch else q["a"]): flagged_pair(q, swaps) for q in mine}
+        flagged = {(q["b"] if q["a"] == ch else q["a"]): flagged_pair(q, swaps, one) for q in mine}
         flagged = {p: w for p, w in sorted(flagged.items()) if w}
         cv = d("identifiability.within_region").get("within_geo_cv", {}).get(ch)
         out[ch] = {"on_air_share": d("identifiability.weeks_on_air").get("on_air_share", {}).get(ch),
                    "within_geo_cv": None if cv is None or cv != cv else cv,
+                   "one_series": one,
                    "pairs": partners, "flagged_pairs": flagged,
                    "unflagged_pairs": [p for p in partners if p not in flagged],
                    "curve_identifiable": ch not in d("identifiability.spend_levels").get("flagged", []),
@@ -700,7 +704,8 @@ def component_words(comps: Mapping[str, Mapping], hf: Mapping, *, stuck: bool, d
             if f["on_air_share"] is None or f["within_geo_cv"] is None:
                 words.append("its spend variation couldn't be measured")
             elif f["within_geo_cv"] < 0.10:
-                words.append("its spend barely varies within regions")
+                words.append("its spend barely varies "
+                             + ("from week to week while on air" if f.get("one_series") else "within regions"))
         fixes.append(grades.FIX_VARIATION)
     plv = prior.get("level")
     if ident != "A" and grades.worst([plv or grades.NOT_ASSESSED_CAP["prior_part"]]) == ident:
@@ -798,7 +803,8 @@ def question_evidence(ch: str, comps: Mapping[str, Mapping], hf: Mapping, ppc: M
     if share is not None:
         ev["data"].append("on air every week" if share >= 1 else f"on air in {_pct(share, 0.10)} of weeks")
     if cv is not None:
-        ev["data"].append(f"spend varies {_pct(cv, 0.10)} within a region")
+        ev["data"].append(f"spend varies {_pct(cv, 0.10)} "
+                          + ("from week to week while on air" if f.get("one_series") else "within a region"))
     if f["pairs"]:
         ev["data"].append("moves with " + ", ".join(f["pairs"]))
     if prior.get("level") is not None:
@@ -1001,6 +1007,7 @@ def grade_dataset(diagnosis_config: str | Path, models: Mapping[str, Mapping], *
                              f"; {sens['reason']}"),
                           **({"prior_sensitivity": sens} if sens["status"] != "not run" else {}),
                           on_air_share=f["on_air_share"], within_geo_cv=f["within_geo_cv"], pairs=f["pairs"],
+                          **({"one_series": True} if f["one_series"] else {}),
                           data_part=data_lv, prior_part=prior,
                           notes=([prior["wider_than_prior"]] if prior.get("wider_than_prior") else [])
                           + ([f"data part not measured: {grades.DATA_BLOCKED}, so its identifiability "
@@ -1112,6 +1119,11 @@ def grade_dataset(diagnosis_config: str | Path, models: Mapping[str, Mapping], *
                 g, words, [(e, caps.get(e, (None,))[0], titles.get(e, e)) for e, _ in fired],
                 question_evidence(ch, comps, hf, ppc, gate, f, prior, rows, robyn, blocked_why), ch,
                 set_aside=aside if comps["experiment"]["level"] is None else None)
+            if f["one_series"]:
+                # Varying spend by region adds nothing a model of one series
+                # can see. The headline's steps are read from these answers.
+                for a in per[ch]["questions"].values():
+                    a["fix"] = a["fix"].replace(grades.FIX_VARIATION, grades.FIX_VARIATION_ONE_SERIES)
             if levels:
                 # R4: the grade in each bootstrap resample of the contraction, other components fixed.
                 by_level = {L: grade_with(grades.worst([data_lv, L, sens_cap])) for L in set(levels)}

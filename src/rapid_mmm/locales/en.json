@@ -41,6 +41,7 @@
   "grade.one_engine": {"text": "One engine: agreement not checked", "note": "the same label when several models stand behind the grades but one engine fitted them all"},
   "grade.tagged_claim": {"text": "{claim} {tag}{stop}", "note": "a sentence, its grade in brackets, then its full stop"},
   "grade.not_graded_note": {"text": "–: not graded. This report has no evidence grades for these channels yet."},
+  "grade.not_graded_finding_note_one": {"text": "–: not graded. These findings are about media as a whole or the tests, not one channel, so they carry no evidence grade."},
   "grade.not_graded_finding_note": {"text": "–: not graded. These findings are about media as a whole, the regions or the tests, not one channel, so they carry no evidence grade."},
   "rules.at_margin": {"text": "at a {margin} margin", "note": "follows the word profit or breakeven"},
 
@@ -123,6 +124,7 @@
   "agenda.experiments": {"text": "Experiments & roadmap"},
   "agenda.experiments_sub": {"text": "What we tested, what to test next"},
   "agenda.appendix": {"text": "Appendix"},
+  "agenda.appendix_sub_one": {"text": "Channel deep dives, effectiveness, data checks, model health, method", "note": "keys ending in _one, and ans.* and tool.* ending in _week or _time: the wording for data with one region or none, which names no region"},
   "agenda.appendix_sub": {"text": "Regions, channel deep dives, effectiveness, data checks, model health, method"},
 
   "find.strongest": {"text": "{name} is the strongest signal: {range} per {one} in every model."},
@@ -609,6 +611,8 @@
   "ans.found.health_failed": {"text": "the model failed its health checks"},
   "ans.found.health_unknown": {"text": "the model's health checks couldn't be run"},
   "ans.found.varies": {"text": "its spend varies enough to measure"},
+  "ans.found.varies_by_week": {"text": "spend varies {span} from week to week while on air"},
+  "ans.found.barely_varies_week": {"text": "its spend barely varies from week to week while on air"},
   "ans.found.varies_by": {"text": "spend varies {span} within a region"},
   "ans.found.narrowed_by": {"text": "the data narrowed the models' starting range by {span}"},
   "ans.found.barely_varies": {"text": "its spend barely varies within regions"},
@@ -674,6 +678,7 @@
   "ans.found.weeks_chosen": {"text": "the test's error depends on which past weeks were used to measure it"},
   "ans.found.nothing": {"text": "nothing was found against it"},
 
+  "ans.act.vary_time": {"text": "vary its spend more over time"},
   "ans.act.vary": {"text": "vary its spend more, by region or over time", "note": "actions, lower case and with no full stop, after Next step and a colon; several can be joined"},
   "ans.act.proxy": {"text": "add a measure of demand to the models"},
   "ans.act.setup": {"text": "review the model's setup and refit it"},
@@ -806,6 +811,7 @@
   "scen.robyn": {"text": "Robyn's part of each range is the spread across its candidate models, not a measure of uncertainty, so the ranges show how much those models differ too."},
   "scen.point_only": {"text": "{names} {n, plural, one {gives} other {give}} a single estimate, so {n, plural, one {it counts} other {they count}} in the middle values but not in the 90% ranges."},
   "scen.moves": {"text": "Biggest moves"},
+  "scen.kicker_one": {"text": "BUDGET SCENARIOS"},
   "scen.kicker": {"text": "BUDGET SCENARIOS · {name}", "note": "name: all regions, or one region, in capitals"},
   "scen.all_regions": {"text": "ALL REGIONS"},
   "scen.lead": {"text": "{margin, cap} {sure, select, yes {every scenario raises profit} likely {every scenario probably raises profit} other {not every scenario raises profit}}", "note": "margin: at a 40% margin"},
@@ -841,6 +847,7 @@
   "a2.kicker": {"text": "A2 · SEASONALITY"},
   "a2.same": {"text": "Revenue follows the same yearly shape each year, peaking in week {week}; the models remove this pattern before crediting media."},
   "a2.differs": {"text": "Revenue's yearly shape changes from year to year (peak in week {week} on average), so the seasonal pattern is harder for the models to separate from media."},
+  "a2.footnote_one": {"text": "Weekly revenue by year (correlation between years' shapes {value} at the lowest)."},
   "a2.footnote": {"text": "Weekly revenue, all regions, by year (correlation between years' shapes {value} at the lowest)."},
 
   "a3.kicker": {"text": "A3 · MEDIA CALENDAR"},
@@ -908,6 +915,7 @@
   "rest.why_all": {"text": "No region has a page of its own in this report, so every region is summarised here, largest first."},
   "rest.columns": {"text": "Scenario columns: revenue change {yearly, select, true {a year} other {over the period}}, median (90% range), on {model}'s curves for each region with the presets' bands; business constraints apply to the national plan only."},
 
+  "a7.kicker_one": {"text": "A7 · SCENARIOS · BY CHANNEL"},
   "a7.kicker": {"text": "A7 · SCENARIOS · ALL REGIONS, BY CHANNEL"},
   "a7.today": {"text": "Today {yearly, select, true {/ year} other {/ period}}"},
   "a7.free": {"text": "{name} · free", "note": "a scenario planned without the business's own limits"},
@@ -1005,6 +1013,7 @@
   "dive.use_none": {"text": "Use to choose tests."},
   "dive.breakeven": {"text": "Profit breakeven: {be} revenue per {one} {margin}."},
   "dive.weekly_regions": {"text": "Weekly spend by region"},
+  "dive.weekly_one": {"text": "Weekly spend"},
   "dive.weekly": {"text": "Weekly spend, all regions"},
   "dive.curve_note": {"text": "Spend ({currency, select, none {} other {{currency}, }}whole period) → revenue driven, each model's mean curve."},
   "dive.performance": {"text": "PERFORMANCE"},
@@ -1116,6 +1125,7 @@
   "a16.grade": {"text": "Grade"},
   "a16.yes": {"text": "yes"},
   "a16.no": {"text": "no"},
+  "a16.footnote_one": {"text": "Weeks on air and variation from the grades' check that the data can separate each channel (coefficient of variation over the weeks on air); spend levels from the hierarchical engine's curve-shape check. Checks run before any model is fitted, so the grades can't be tuned after the fact."},
   "a16.footnote": {"text": "Weeks on air and variation from the grades' check that the data can separate each channel (within-region coefficient of variation); spend levels from the hierarchical engine's curve-shape check. Checks run before any model is fitted, so the grades can't be tuned after the fact."},
 
   "a17.kicker": {"text": "A17 · MODEL HEALTH"},
@@ -1152,6 +1162,7 @@
   "a18.regions": {"text": "regions: {names}"},
   "a18.tests": {"text": "{n, plural, one {experiment} other {experiments}} registered, {used} used"},
   "a18.headline": {"text": "{weeks} weeks of revenue{regions, plural, =0 {} other { across {regions, spell} {regions, plural, one {region} other {regions}}}}{used, plural, =0 {} other {, with {used, spell} used {used, plural, one {test} other {tests}} inside the window}}."},
+  "a18.footnote_one": {"text": "Weekly revenue, from the data the models were fitted on."},
   "a18.footnote": {"text": "Weekly revenue, all regions, from the data the models were fitted on."},
 
   "a19.kicker": {"text": "A19 · METHOD & GLOSSARY"},
@@ -1176,6 +1187,7 @@
   "a19.base": {"text": "Base"},
   "a19.base_text": {"text": "Revenue the models attribute to everything except paid media."},
   "a19.scenarios": {"text": "Scenarios"},
+  "a19.scenarios_text_one": {"text": "Plans are solved on the models' mean curves within each scenario's bands and the business constraints, then checked against each model's 90% range. Funnel splits use historical shares, not model estimates."},
   "a19.scenarios_text": {"text": "Plans are solved on the models' mean curves within each scenario's bands and the business constraints, then checked against each model's 90% range. Funnel and regional splits use historical shares, not model estimates."},
   "a19.data_note": {"text": "Data note: {note}"},
 
@@ -1749,6 +1761,7 @@
   "tool.found.rarely": {"text": "on air in under 10% of weeks"},
   "tool.found.moves_with": {"text": "its spend moves with {names}"},
   "tool.found.not_measured": {"text": "its spend variation couldn't be measured"},
+  "tool.found.barely_week": {"text": "its spend barely varies from week to week while on air"},
   "tool.found.barely": {"text": "its spend barely varies within regions"},
   "tool.found.varies": {"text": "its spend varies enough to measure"},
   "tool.found.narrow_unchecked": {"text": "how far the data narrowed the starting range wasn't checked"},
@@ -1832,6 +1845,7 @@
   "tool.ev.media_share": {"text": "the priors put media at {lo} to {hi} of the outcome"},
   "tool.ev.always": {"text": "on air every week"},
   "tool.ev.on_air": {"text": "on air in {share} of weeks"},
+  "tool.ev.varies_week": {"text": "spend varies {share} from week to week while on air"},
   "tool.ev.varies": {"text": "spend varies {share} within a region"},
   "tool.ev.moves_with": {"text": "moves with {names}"},
   "tool.ev.narrowed": {"text": "the data narrowed the starting range by {share}"},
@@ -1855,6 +1869,7 @@
   "tool.fix.set_aside": {"text": "Settle the set-aside test (re-read or rerun it), or run a new geo test on {name}."},
   "tool.fix.none": {"text": "None needed."},
   "tool.fix.test": {"text": "Run a geo test on {name}."},
+  "tool.fix.vary_time": {"text": "Vary its spend more over time, or run a test."},
   "tool.fix.vary": {"text": "Vary its spend more (by region or over time), or run a test."},
   "tool.fix.proxy": {"text": "Add a demand proxy, or run a test."},
   "tool.fix.data": {"text": "Fix the data and refit the models."},

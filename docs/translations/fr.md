@@ -1,6 +1,6 @@
 # Review checklist: Français (`fr`)
 
-Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
+Written by `scripts/translations.py`; don't edit it here. 0 of 1849 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
 
 ## How to review
 
@@ -95,6 +95,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `agenda.experiments` | `` Experiments & roadmap `` | `` Tests et feuille de route `` |
 | draft | `agenda.experiments_sub` | `` What we tested, what to test next `` | `` Ce que nous avons testé, ce qu'il faut tester ensuite `` |
 | draft | `agenda.appendix` | `` Appendix `` | `` Annexe `` |
+| draft | `agenda.appendix_sub_one` | `` Channel deep dives, effectiveness, data checks, model health, method ``<br>keys ending in _one, and ans.* and tool.* ending in _week or _time: the wording for data with one region or none, which names no region | `` Canaux, efficacité, contrôles, fiabilité des modèles, méthode `` |
 | draft | `agenda.appendix_sub` | `` Regions, channel deep dives, effectiveness, data checks, model health, method `` | `` Régions, canaux, efficacité, contrôles, fiabilité des modèles, méthode `` |
 | draft | `find.strongest` | `` {name} is the strongest signal: {range} per {one} in every model. `` | `` {name} donne le signal le plus fort : {range} pour {one} dans tous les modèles. `` |
 | draft | `find.strongest_likely` | `` {name} is probably the strongest channel: {range} per {one} in every model. `` | `` {name} est probablement le canal le plus fort : {range} pour {one} dans tous les modèles. `` |
@@ -560,6 +561,8 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `ans.found.health_failed` | `` the model failed its health checks `` | `` le modèle n'a pas passé ses contrôles de fiabilité `` |
 | draft | `ans.found.health_unknown` | `` the model's health checks couldn't be run `` | `` les contrôles de fiabilité du modèle n'ont pas pu être effectués `` |
 | draft | `ans.found.varies` | `` its spend varies enough to measure `` | `` ses dépenses varient assez pour être mesurées `` |
+| draft | `ans.found.varies_by_week` | `` spend varies {span} from week to week while on air `` | `` ses dépenses varient de {span} d'une semaine de diffusion à l'autre `` |
+| draft | `ans.found.barely_varies_week` | `` its spend barely varies from week to week while on air `` | `` ses dépenses varient à peine d'une semaine de diffusion à l'autre `` |
 | draft | `ans.found.varies_by` | `` spend varies {span} within a region `` | `` ses dépenses varient de {span} au sein d'une région `` |
 | draft | `ans.found.narrowed_by` | `` the data narrowed the models' starting range by {span} `` | `` les données ont resserré l'intervalle de départ des modèles de {span} `` |
 | draft | `ans.found.barely_varies` | `` its spend barely varies within regions `` | `` ses dépenses varient à peine au sein des régions `` |
@@ -624,6 +627,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `ans.found.test_shows_off` | `` the model passed its checks, but a test shows it's off `` | `` le modèle a passé ses contrôles, mais un test montre qu'il se trompe `` |
 | draft | `ans.found.weeks_chosen` | `` the test's error depends on which past weeks were used to measure it `` | `` l'erreur du test dépend des semaines passées utilisées pour la mesurer `` |
 | draft | `ans.found.nothing` | `` nothing was found against it `` | `` rien ne s'y oppose `` |
+| draft | `ans.act.vary_time` | `` vary its spend more over time `` | `` faire varier davantage ses dépenses dans le temps `` |
 | draft | `ans.act.vary` | `` vary its spend more, by region or over time ``<br>actions, lower case and with no full stop, after Next step and a colon; several can be joined | `` faire varier davantage ses dépenses, par région ou dans le temps `` |
 | draft | `ans.act.proxy` | `` add a measure of demand to the models `` | `` ajouter une mesure de la demande aux modèles `` |
 | draft | `ans.act.setup` | `` review the model's setup and refit it `` | `` revoir la configuration du modèle et le réajuster `` |
@@ -774,6 +778,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `grade.one_engine` | `` One engine: agreement not checked ``<br>the same label when several models stand behind the grades but one engine fitted them all | `` Un seul moteur : accord non vérifié `` |
 | draft | `grade.tagged_claim` | `` {claim} {tag}{stop} ``<br>a sentence, its grade in brackets, then its full stop | `` {claim} {tag}{stop} `` |
 | draft | `grade.not_graded_note` | `` –: not graded. This report has no evidence grades for these channels yet. `` | `` – : sans niveau. Ce rapport n'a pas encore de niveau de preuve pour ces canaux. `` |
+| draft | `grade.not_graded_finding_note_one` | `` –: not graded. These findings are about media as a whole or the tests, not one channel, so they carry no evidence grade. `` | `` – : sans niveau. Ces constats portent sur l'ensemble des médias ou sur les tests, et non sur un canal : ils n'ont donc pas de niveau de preuve. `` |
 | draft | `grade.not_graded_finding_note` | `` –: not graded. These findings are about media as a whole, the regions or the tests, not one channel, so they carry no evidence grade. `` | `` – : sans niveau. Ces constats portent sur l'ensemble des médias, sur les régions ou sur les tests, et non sur un canal : ils n'ont donc pas de niveau de preuve. `` |
 | draft | `why.high_weeks` | `` It runs in high-sales weeks, so part of its credit may belong to the season. ``<br>it: a media channel | `` Ce canal est actif pendant les semaines de fortes ventes : une partie de son effet pourrait donc revenir à la saison. `` |
 | draft | `why.alongside` | `` It airs alongside other channels, so part of its credit is shared. ``<br>it: a media channel | `` Ce canal est diffusé en même temps que d'autres : une partie de son effet est donc partagée. `` |
@@ -833,6 +838,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `scen.robyn` | `` Robyn's part of each range is the spread across its candidate models, not a measure of uncertainty, so the ranges show how much those models differ too. `` | `` La part de Robyn dans chaque intervalle est l'écart entre ses modèles candidats, et non une mesure d'incertitude : les intervalles montrent donc aussi à quel point ces modèles diffèrent. `` |
 | draft | `scen.point_only` | `` {names} {n, plural, one {gives} other {give}} a single estimate, so {n, plural, one {it counts} other {they count}} in the middle values but not in the 90% ranges. `` | `` {names} {n, plural, one {donne} other {donnent}} une estimation unique : elle compte dans les valeurs médianes, mais pas dans les intervalles à 90 %. `` |
 | draft | `scen.moves` | `` Biggest moves `` | `` Principaux mouvements `` |
+| draft | `scen.kicker_one` | `` BUDGET SCENARIOS `` | `` SCÉNARIOS DE BUDGET `` |
 | draft | `scen.kicker` | `` BUDGET SCENARIOS · {name} ``<br>name: all regions, or one region, in capitals | `` SCÉNARIOS DE BUDGET · {name} `` |
 | draft | `scen.all_regions` | `` ALL REGIONS `` | `` TOUTES LES RÉGIONS `` |
 | draft | `scen.lead` | `` {margin, cap} {sure, select, yes {every scenario raises profit} likely {every scenario probably raises profit} other {not every scenario raises profit}} ``<br>margin: at a 40% margin | `` {margin, cap}, {sure, select, yes {tous les scénarios augmentent le profit} likely {tous les scénarios augmentent probablement le profit} other {le profit n'augmente pas dans tous les scénarios}} `` |
@@ -862,6 +868,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `a2.kicker` | `` A2 · SEASONALITY `` | `` A2 · SAISONNALITÉ `` |
 | draft | `a2.same` | `` Revenue follows the same yearly shape each year, peaking in week {week}; the models remove this pattern before crediting media. `` | `` Le chiffre d'affaires suit chaque année le même profil, avec un pic en semaine {week} ; les modèles retirent ce profil avant de créditer les médias. `` |
 | draft | `a2.differs` | `` Revenue's yearly shape changes from year to year (peak in week {week} on average), so the seasonal pattern is harder for the models to separate from media. `` | `` Le profil annuel du chiffre d'affaires change d'une année à l'autre (pic en semaine {week} en moyenne) : les modèles séparent donc plus difficilement la saisonnalité de l'effet des médias. `` |
+| draft | `a2.footnote_one` | `` Weekly revenue by year (correlation between years' shapes {value} at the lowest). `` | `` Chiffre d'affaires hebdomadaire par année (corrélation la plus basse entre les profils annuels : {value}). `` |
 | draft | `a2.footnote` | `` Weekly revenue, all regions, by year (correlation between years' shapes {value} at the lowest). `` | `` Chiffre d'affaires hebdomadaire, toutes régions, par année (corrélation la plus basse entre les profils annuels : {value}). `` |
 | draft | `a3.kicker` | `` A3 · MEDIA CALENDAR `` | `` A3 · CALENDRIER MÉDIA `` |
 | draft | `a3.mixed` | `` {always} {n, plural, one {is} other {are}} always on; {flighted} {m, plural, one {runs} other {run}} in flights. ``<br>names of channels; n and m count them; in flights: in bursts of weeks | `` Diffusion continue : {always} ; diffusion par vagues : {flighted}. `` |
@@ -922,6 +929,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `rest.why` | `` The {n, spell} largest regions by revenue have their own pages; the rest are summarised here, largest first. `` | `` Les {n, spell} premières régions en chiffre d'affaires ont leur propre page ; les autres sont résumées ici, de la plus grande à la plus petite. `` |
 | draft | `rest.why_all` | `` No region has a page of its own in this report, so every region is summarised here, largest first. `` | `` Aucune région n'a sa propre page dans ce rapport : toutes sont résumées ici, de la plus grande à la plus petite. `` |
 | draft | `rest.columns` | `` Scenario columns: revenue change {yearly, select, true {a year} other {over the period}}, median (90% range), on {model}'s curves for each region with the presets' bands; business constraints apply to the national plan only. `` | `` Colonnes des scénarios : variation du chiffre d'affaires {yearly, select, true {par an} other {sur la période}}, médiane (intervalle à 90 %), sur les courbes de {model} pour chaque région, avec les bornes des scénarios ; les contraintes de l'entreprise ne s'appliquent qu'au plan national. `` |
+| draft | `a7.kicker_one` | `` A7 · SCENARIOS · BY CHANNEL `` | `` A7 · SCÉNARIOS · PAR CANAL `` |
 | draft | `a7.kicker` | `` A7 · SCENARIOS · ALL REGIONS, BY CHANNEL `` | `` A7 · SCÉNARIOS · TOUTES RÉGIONS, PAR CANAL `` |
 | draft | `a7.today` | `` Today {yearly, select, true {/ year} other {/ period}} `` | `` Aujourd'hui {yearly, select, true {/ an} other {/ période}} `` |
 | draft | `a7.free` | `` {name} · free ``<br>a scenario planned without the business's own limits | `` {name} · libre `` |
@@ -1015,6 +1023,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `dive.use_none` | `` Use to choose tests. `` | `` À utiliser pour choisir des tests. `` |
 | draft | `dive.breakeven` | `` Profit breakeven: {be} revenue per {one} {margin}. `` | `` Seuil de rentabilité : {be} de chiffre d'affaires pour {one} {margin}. `` |
 | draft | `dive.weekly_regions` | `` Weekly spend by region `` | `` Dépenses hebdomadaires par région `` |
+| draft | `dive.weekly_one` | `` Weekly spend `` | `` Dépenses hebdomadaires `` |
 | draft | `dive.weekly` | `` Weekly spend, all regions `` | `` Dépenses hebdomadaires, toutes régions `` |
 | draft | `dive.curve_note` | `` Spend ({currency, select, none {} other {{currency}, }}whole period) → revenue driven, each model's mean curve. `` | `` Dépenses ({currency, select, none {} other {{currency}, }}toute la période) → chiffre d'affaires généré, courbe moyenne de chaque modèle. `` |
 | draft | `dive.performance` | `` PERFORMANCE `` | `` PERFORMANCE `` |
@@ -1119,6 +1128,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `a16.grade` | `` Grade `` | `` Niveau `` |
 | draft | `a16.yes` | `` yes `` | `` oui `` |
 | draft | `a16.no` | `` no `` | `` non `` |
+| draft | `a16.footnote_one` | `` Weeks on air and variation from the grades' check that the data can separate each channel (coefficient of variation over the weeks on air); spend levels from the hierarchical engine's curve-shape check. Checks run before any model is fitted, so the grades can't be tuned after the fact. `` | `` Semaines de diffusion et variation : contrôle des niveaux de preuve vérifiant que les données permettent d'isoler chaque canal (coefficient de variation sur les semaines de diffusion) ; niveaux de dépenses : contrôle de forme des courbes du moteur hiérarchique. Les contrôles sont faits avant tout ajustement de modèle : les niveaux ne peuvent donc pas être réglés après coup. `` |
 | draft | `a16.footnote` | `` Weeks on air and variation from the grades' check that the data can separate each channel (within-region coefficient of variation); spend levels from the hierarchical engine's curve-shape check. Checks run before any model is fitted, so the grades can't be tuned after the fact. `` | `` Semaines de diffusion et variation : contrôle des niveaux de preuve vérifiant que les données permettent d'isoler chaque canal (coefficient de variation au sein des régions) ; niveaux de dépenses : contrôle de forme des courbes du moteur hiérarchique. Les contrôles sont faits avant tout ajustement de modèle : les niveaux ne peuvent donc pas être réglés après coup. `` |
 | draft | `a17.kicker` | `` A17 · MODEL HEALTH `` | `` A17 · FIABILITÉ DES MODÈLES `` |
 | draft | `a17.not_applicable` | `` not applicable `` | `` sans objet `` |
@@ -1153,6 +1163,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `a18.regions` | `` regions: {names} `` | `` régions : {names} `` |
 | draft | `a18.tests` | `` {n, plural, one {experiment} other {experiments}} registered, {used} used `` | `` {n, plural, one {test enregistré} other {tests enregistrés}}, {used} {used, plural, one {utilisé} other {utilisés}} `` |
 | draft | `a18.headline` | `` {weeks} weeks of revenue{regions, plural, =0 {} other { across {regions, spell} {regions, plural, one {region} other {regions}}}}{used, plural, =0 {} other {, with {used, spell} used {used, plural, one {test} other {tests}} inside the window}}. `` | `` {weeks} semaines de chiffre d'affaires{regions, plural, =0 {} =1 { dans une région} other { dans {regions, spell} régions}}{used, plural, =0 {} other {, avec {used, spell} {used, plural, one {test utilisé} other {tests utilisés}} sur la période}}. `` |
+| draft | `a18.footnote_one` | `` Weekly revenue, from the data the models were fitted on. `` | `` Chiffre d'affaires hebdomadaire, d'après les données sur lesquelles les modèles ont été ajustés. `` |
 | draft | `a18.footnote` | `` Weekly revenue, all regions, from the data the models were fitted on. `` | `` Chiffre d'affaires hebdomadaire, toutes régions, d'après les données sur lesquelles les modèles ont été ajustés. `` |
 | draft | `a19.kicker` | `` A19 · METHOD & GLOSSARY `` | `` A19 · MÉTHODE ET GLOSSAIRE `` |
 | draft | `a19.headline` | `` How the numbers in this report were made, and what the terms mean. `` | `` Comment ces chiffres ont été obtenus, et ce que signifient les termes. `` |
@@ -1176,6 +1187,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `a19.base` | `` Base `` | `` Base `` |
 | draft | `a19.base_text` | `` Revenue the models attribute to everything except paid media. `` | `` Chiffre d'affaires que les modèles attribuent à tout sauf aux médias payants. `` |
 | draft | `a19.scenarios` | `` Scenarios `` | `` Scénarios `` |
+| draft | `a19.scenarios_text_one` | `` Plans are solved on the models' mean curves within each scenario's bands and the business constraints, then checked against each model's 90% range. Funnel splits use historical shares, not model estimates. `` | `` Les plans sont calculés sur les courbes moyennes des modèles, dans les bornes de chaque scénario et les contraintes de l'entreprise, puis vérifiés par rapport à l'intervalle à 90 % de chaque modèle. Les répartitions par étape du funnel utilisent les parts historiques, et non des estimations des modèles. `` |
 | draft | `a19.scenarios_text` | `` Plans are solved on the models' mean curves within each scenario's bands and the business constraints, then checked against each model's 90% range. Funnel and regional splits use historical shares, not model estimates. `` | `` Les plans sont calculés sur les courbes moyennes des modèles, dans les bornes de chaque scénario et les contraintes de l'entreprise, puis vérifiés par rapport à l'intervalle à 90 % de chaque modèle. Les répartitions par étape du funnel et par région utilisent les parts historiques, et non des estimations des modèles. `` |
 | draft | `a19.data_note` | `` Data note: {note} `` | `` Note sur les données : {note} `` |
 
@@ -1708,6 +1720,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `tool.found.rarely` | `` on air in under 10% of weeks `` | `` diffusion dans moins de 10 % des semaines `` |
 | draft | `tool.found.moves_with` | `` its spend moves with {names} `` | `` ses dépenses évoluent avec {names} `` |
 | draft | `tool.found.not_measured` | `` its spend variation couldn't be measured `` | `` la variation de ses dépenses n'a pas pu être mesurée `` |
+| draft | `tool.found.barely_week` | `` its spend barely varies from week to week while on air `` | `` ses dépenses varient à peine d'une semaine de diffusion à l'autre `` |
 | draft | `tool.found.barely` | `` its spend barely varies within regions `` | `` ses dépenses varient à peine au sein des régions `` |
 | draft | `tool.found.varies` | `` its spend varies enough to measure `` | `` ses dépenses varient assez pour être mesurées `` |
 | draft | `tool.found.narrow_unchecked` | `` how far the data narrowed the starting range wasn't checked `` | `` nous n'avons pas vérifié à quel point les données ont resserré l'intervalle de départ `` |
@@ -1790,6 +1803,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `tool.ev.media_share` | `` the priors put media at {lo} to {hi} of the outcome `` | `` les a priori situent les médias entre {lo} et {hi} du résultat `` |
 | draft | `tool.ev.always` | `` on air every week `` | `` diffusion chaque semaine `` |
 | draft | `tool.ev.on_air` | `` on air in {share} of weeks `` | `` diffusion dans {share} des semaines `` |
+| draft | `tool.ev.varies_week` | `` spend varies {share} from week to week while on air `` | `` les dépenses varient de {share} d'une semaine de diffusion à l'autre `` |
 | draft | `tool.ev.varies` | `` spend varies {share} within a region `` | `` les dépenses varient de {share} au sein d'une région `` |
 | draft | `tool.ev.moves_with` | `` moves with {names} `` | `` évolue avec {names} `` |
 | draft | `tool.ev.narrowed` | `` the data narrowed the starting range by {share} `` | `` les données ont resserré l'intervalle de départ de {share} `` |
@@ -1812,6 +1826,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1834 texts are re
 | draft | `tool.fix.set_aside` | `` Settle the set-aside test (re-read or rerun it), or run a new geo test on {name}. `` | `` Trancher sur le test écarté (le relire ou le relancer), ou lancer un nouveau test géographique sur {name}. `` |
 | draft | `tool.fix.none` | `` None needed. `` | `` Rien à faire. `` |
 | draft | `tool.fix.test` | `` Run a geo test on {name}. `` | `` Lancer un test géographique sur {name}. `` |
+| draft | `tool.fix.vary_time` | `` Vary its spend more over time, or run a test. `` | `` Faire varier davantage ses dépenses dans le temps, ou lancer un test. `` |
 | draft | `tool.fix.vary` | `` Vary its spend more (by region or over time), or run a test. `` | `` Faire varier davantage ses dépenses (par région ou dans le temps), ou lancer un test. `` |
 | draft | `tool.fix.proxy` | `` Add a demand proxy, or run a test. `` | `` Ajouter un indicateur de la demande, ou lancer un test. `` |
 | draft | `tool.fix.data` | `` Fix the data and refit the models. `` | `` Corriger les données et réajuster les modèles. `` |

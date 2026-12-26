@@ -12,7 +12,7 @@ import json
 import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .. import i18n, regions
@@ -286,6 +286,7 @@ class Inputs:
     period: str | None = None              # the first export's period, "start/end"
     left_out_health: dict = field(default_factory=dict)  # key -> {"engine", "health"}: checks only
     health: dict = field(default_factory=dict)           # healthy key -> standard-applied health
+    one_region_export: bool = False        # the exports name one region between them
 
     def period_dates(self) -> tuple[str, str] | None:
         if not self.period or "/" not in self.period:
@@ -303,6 +304,22 @@ class Inputs:
         if self.run.get("currency"):
             return self.run["currency"]
         return next(iter(self.models.values())).results.currency if self.models else ""
+
+    @property
+    def one_series(self) -> bool:
+        """The data are one series: no region column, or one region in it.
+        No text about the data or the models then names regions (0.12.3).
+        Read from the weekly data (an empty region counts as another, as in
+        the data check); without it, from an export with one region, then
+        the grades file. A run with none of the three doesn't say, and
+        keeps the wording for several regions."""
+        if self.weekly is not None and self.config:
+            geo = column_names(self.config).get("geo_column")
+            return geo not in self.weekly.columns or self.weekly[geo].nunique(dropna=False) <= 1
+        if self.one_region_export:
+            return True
+        from .answers import graded_one_series
+        return graded_one_series((self.grades or {}).get("models") or {})
 
     @property
     def region_pages(self) -> int:
@@ -390,12 +407,19 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
     run = {**rj(run_path), **(overrides or {})}
     models, left_out = {}, {}
     left_health, all_health = {}, {}   # health only: a left-out model's numbers are never kept
-    period = None
+    period, one_region = None, set()
     entries = run["models"]
     for key, spec in entries.items():
         folder = root / spec["export"]
         refuse_truth(folder, root=root)
         r = MMMResults.load(folder)
+        its_regions = regions.of_models([r])
+        if len(its_regions) == 1:
+            # One region is the whole model: nothing to set beside another
+            # region, so it reads as a national model (0.12.3). The name is
+            # kept for the check on the run file's region_labels.
+            r = replace(r, geos={})
+            one_region |= its_regions
         period = period or r.period
         status = (apply_standard(r.health).get("status") if r.health else None) or "UNKNOWN"
         if status in ("FAIL", "UNKNOWN"):
@@ -437,7 +461,7 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
         check_shares(run["weekly_data"], run, weekly)
     in_weekly = set(weekly[geo_column]) if weekly is not None and geo_column in weekly.columns else set()
     regions.check_labels(run.get("region_labels"),
-                         in_weekly | regions.of_models(m.results for m in models.values()))
+                         in_weekly | one_region | regions.of_models(m.results for m in models.values()))
     validation = None
     if run.get("driver_validation") and (root / run["driver_validation"]).exists():
         validation = rj(root / run["driver_validation"])
@@ -462,7 +486,9 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
     if not run.get("period_label") and period:
         run["period_label"] = period_label(period)
     inp = Inputs(root, run, models, left_out, grades, exps, opt("readout_checks", rj),
-                 weekly, config, validation, media, period, left_health, all_health)
+                 weekly, config, validation, media, period, left_health, all_health,
+                 # Two exports with a region each are two regions, not one series.
+                 len(one_region | regions.of_models(m.results for m in models.values())) == 1)
     inp.region_pages   # a bad value stops here, not after the slides are built
     return inp
 
