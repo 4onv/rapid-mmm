@@ -54,6 +54,16 @@ def _hb(f: Facts):
     return None
 
 
+def _spend_levels(f: Facts) -> dict:
+    """Each channel's curve-shape check (its spend levels), from the model
+    that exports regions; on one series none does, so from the first that
+    has the check."""
+    m = _hb(f)
+    if m is None and f.inp.one_series:
+        m = next((x for x in f.models if x.results.notes.get("curve_shape")), None)
+    return (m.results.notes.get("curve_shape") if m else None) or {}
+
+
 def _ename(m) -> str:
     return ENGINE_LABEL.get(m.engine, m.engine)
 
@@ -276,7 +286,7 @@ def _footnotes_for(f: Facts) -> list[str]:
     out = []
     if sc.constraints and sc.constraints.uses_funnel:
         out.append(t("note.funnel"))
-    if sc.constraints and sc.constraints.regions:
+    if sc.constraints and sc.constraints.regions and not f.inp.one_series:
         out.append(t("note.regions"))
     return out
 
@@ -342,7 +352,8 @@ def scenarios_overview(f: Facts) -> Slide:
                      if f.inp.weekly is not None else t("scen.more_hidden", n=n_more))
     if sc.constraints:
         notes.append(t("scen.note_constraints"))
-    return Slide("scenarios", "business", t("scen.kicker", name=t("scen.all_regions")), head, "scenarios.most_profit",
+    kicker = t("scen.kicker_one") if f.inp.one_series else t("scen.kicker", name=t("scen.all_regions"))
+    return Slide("scenarios", "business", kicker, head, "scenarios.most_profit",
                  data=data, footnotes=notes + _no_range_note(f) + _footnotes_for(f))
 
 
@@ -457,7 +468,8 @@ def seasonality(f: Facts) -> Slide | None:
             "xticks": [[k / 12 + 1 / 24, m] for k, m in enumerate(formats()["months"])]}
     return Slide("lines", "appendix", t("a2.kicker"), head, "a2.same_shape_and_peak",
                  data={"legend": [[s["name"], s["colour"]] for s in series], "plot": plot},
-                 footnotes=[t("a2.footnote", value=fmt.index(min(rs), 2) if rs else fmt.na())] + _ynote(years))
+                 footnotes=[t("a2.footnote_one" if inp.one_series else "a2.footnote",
+                              value=fmt.index(min(rs), 2) if rs else fmt.na())] + _ynote(years))
 
 
 def _ticks(hi: float, n: int = 4) -> list[float]:
@@ -887,7 +899,8 @@ def scenarios_by_channel(f: Facts) -> Slide:
             below.append([name, t("ans.stop", text=_clauses(*parts))])
     notes = [t("a7.note_constraints" if cons else "a7.note"),
              t("a7.note_costs", yearly=yearly, margin=rules.margin_label(f.inp.margin))]
-    return Slide("table", "appendix", t("a7.kicker"), head, "a7.where_money_moves",
+    kicker = t("a7.kicker_one" if f.inp.one_series else "a7.kicker")
+    return Slide("table", "appendix", kicker, head, "a7.where_money_moves",
                  data={"columns": cols, "rows": rows, "below": below, "size": 15},
                  footnotes=notes + _robyn_note(f) + _no_range_note(f) + _footnotes_for(f))
 
@@ -1050,7 +1063,7 @@ def deep_dives(f: Facts) -> list[Slide]:
     n = len(f.channels)
     order = sorted(f.channels, key=lambda c: -f.spend[c])
     df = _media_channel(f)
-    hb = _hb(f)
+    hb, shapes = _hb(f), _spend_levels(f)
     cfg = inp.config or {}
     col = {v: k for k, v in (cfg.get("channel_columns") or {}).items()}
     nat = None
@@ -1074,7 +1087,7 @@ def deep_dives(f: Facts) -> list[Slide]:
         if nat is not None:
             v = nat[col[c]]
             weeks_on = (int((v > 0).sum()), len(v))
-        cs = ((hb.results.notes.get("curve_shape") or {}).get(c) if hb else None) or {}
+        cs = shapes.get(c) or {}
         levels = cs.get("distinct_spend_levels")
         kpis = [[t("dive.spend"), fmt.compact(f.spend[c]), t("label.of_media", share=fmt.pct(f.share[c]))],
                 [t("dive.driven"), fmt.money_range(min(inc), max(inc)) if f.n > 1 else fmt.compact(inc[0]),
@@ -1114,11 +1127,13 @@ def deep_dives(f: Facts) -> list[Slide]:
                 regions_text = t("dive.regions", high=inp.region_label(hi_g), high_value=fmt.ratio(rv[hi_g]),
                                  low=inp.region_label(lo_g), low_value=fmt.ratio(rv[lo_g]), n=len(rv))
         weekly, wl = {"series": [], "ymax": 1, "yticks": [], "xticks": []}, []
-        if inp.weekly is not None and cfg.get("geo_column"):
+        if inp.weekly is not None and (cfg.get("geo_column") or inp.one_series):
             w = inp.weekly.sort_values(cfg.get("date_column", "date"))
-            geos = sorted(w[cfg["geo_column"]].unique())
+            geos = [] if inp.one_series else sorted(w[cfg["geo_column"]].unique())
             ymax = 0.0
-            if len(geos) > 5:   # too many lines to read: the national total instead
+            if inp.one_series:  # one line, which the chart's title names (0.12.3; national data drew none)
+                lines = [("", w[col[c]].tolist())]
+            elif len(geos) > 5:   # too many lines to read: the national total instead
                 lines = [(t("dive.all_regions"), w.groupby(cfg.get("date_column", "date"))[col[c]].sum().tolist())]
             else:
                 lines = [(inp.region_label(geo), w[w[cfg["geo_column"]] == geo][col[c]].tolist()) for geo in geos]
@@ -1128,7 +1143,8 @@ def deep_dives(f: Facts) -> list[Slide]:
                 weekly["series"].append({"name": name, "colour": colour,
                                          "x": [j / max(len(ys) - 1, 1) for j in range(len(ys))], "y": ys,
                                          "sw": 1.2})
-                wl.append([name, colour])
+                if name:
+                    wl.append([name, colour])
             ymax *= 1.1
             weekly.update(ymax=ymax or 1, yticks=[[x, fmt.tick(x)] for x in _ticks(ymax or 1, 3)])
         vend = None
@@ -1193,7 +1209,8 @@ def deep_dives(f: Facts) -> list[Slide]:
                          data={"chart": "line_xy", "kpis": kpis, "by_model": by_model, "grade": g,
                                "grade_text": grade_text, "regions": regions, "weekly": weekly,
                                "regions_text": regions_text, "weekly_legend": wl,
-                               "weekly_title": t("dive.weekly_regions" if len(wl) > 1 else "dive.weekly"),
+                               "weekly_title": t("dive.weekly_one" if inp.one_series else
+                                                 "dive.weekly_regions" if len(wl) > 1 else "dive.weekly"),
                                "vendors": vend, "funnel": funnel, "curve": curve,
                                "curve_note": t("dive.curve_note", currency=inp.currency or "none"),
                                "strip": [[t("dive.performance"), perf], [t("dive.saturation"), sat],
@@ -1217,7 +1234,8 @@ def four_answers(f: Facts, c: str) -> dict | None:
                                 low=f.low(c), lows=f.lows,
                                 engine=grade_model_labels(g, {name: ENGINE_LABEL.get(m.engine, m.engine)
                                                               for name, m in f.inp.models.items()}),
-                                limits_from=(g.get("buying_limits") or {}).get("from", "default"))
+                                limits_from=(g.get("buying_limits") or {}).get("from", "default"),
+                                one_series=f.inp.one_series)
 
 
 def grade_model_labels(grades: dict | None, run: dict[str, str]) -> dict[str, str]:
@@ -1540,13 +1558,13 @@ def data_checks(f: Facts) -> Slide | None:
             {"label": t("a16.variation"), "w": 0.12, "align": "end"},
             {"label": t("a16.high_weeks"), "w": 0.15}, {"label": t("a16.moves_with"), "w": 0.24},
             {"label": t("a16.grade"), "w": 0.08}]
-    hb = _hb(f)
+    shapes = _spend_levels(f)
     rows = []
     for c in f.channels:
         comp = ((first.get("channels") or {}).get(c) or {}).get("components") or {}
         idv = (comp.get("identifiability") or {}).get("value") or {}
         kb = [e.get("id") for e in ((comp.get("kb") or {}).get("value") or {}).get("entries") or []]
-        cs = ((hb.results.notes.get("curve_shape") or {}).get(c) if hb else None) or {}
+        cs = shapes.get(c) or {}
         share = idv.get("on_air_share")
         rows.append({"cells": [{"t": f.lab(c), "bold": True},
                                {"t": fmt.pct(share) if share is not None else "–"},
@@ -1556,7 +1574,8 @@ def data_checks(f: Facts) -> Slide | None:
                                {"t": _listed(f.lab(p) for p in idv.get("pairs") or []) or "–", "wrap": True},
                                {"t": "", "chip": f.grade[c]}]})
     return Slide("table", "appendix", t("a16.kicker"), _data_checks_head(f, first), "a16.pairs_explain_grades",
-                 data={"columns": cols, "rows": rows, "size": 14}, footnotes=[t("a16.footnote")])
+                 data={"columns": cols, "rows": rows, "size": 14},
+                 footnotes=[t("a16.footnote_one" if f.inp.one_series else "a16.footnote")])
 
 
 def _rhat_cell(engine: str, rh) -> str:
@@ -1640,7 +1659,8 @@ def data_overview(f: Facts) -> Slide | None:
         if a is not None:
             plot["band"] = [a / max(len(ys) - 1, 1), b / max(len(ys) - 1, 1),
                             t("a18.window", name=f.lab(r["channel"]))]
-    geos = sorted(inp.weekly[inp.config["geo_column"]].unique()) if inp.config.get("geo_column") else []
+    geos = (sorted(inp.weekly[inp.config["geo_column"]].unique())
+            if inp.config.get("geo_column") and not inp.one_series else [])
     side = [[fmt.compact(sum(ys)), t("a18.revenue")], [fmt.compact(f.total_spend), t("a18.spend")],
             [str(len(f.channels)), t("a18.channels")]]
     if geos:
@@ -1648,7 +1668,8 @@ def data_overview(f: Facts) -> Slide | None:
     side.append([str(len(inp.experiments)), t("a18.tests", n=len(inp.experiments), used=len(used))])
     return Slide("lines", "appendix", t("a18.kicker"),
                  t("a18.headline", weeks=len(ys), regions=len(geos), used=len(used)), "a18.weeks_regions_tests",
-                 data={"chart": "line", "plot": plot, "side": side}, footnotes=[t("a18.footnote")])
+                 data={"chart": "line", "plot": plot, "side": side},
+                 footnotes=[t("a18.footnote_one" if inp.one_series else "a18.footnote")])
 
 
 def glossary(f: Facts) -> Slide:
@@ -1667,7 +1688,8 @@ def glossary(f: Facts) -> Slide:
                                                        t("answers.standing") if four else "")]},
               {"title": t("a19.tests"), "lines": [t("a19.tests_text")]},
               {"title": t("a19.terms"), "lines": terms},
-              {"title": t("a19.scenarios"), "lines": [t("a19.scenarios_text")]}]
+              {"title": t("a19.scenarios"), "lines": [
+                  t("a19.scenarios_text_one" if f.inp.one_series else "a19.scenarios_text")]}]
     # The run file's own notes on the data (business D: a region-week only
     # Meridian masks), as the dashboard's Overview shows them.
     chans = set().union(*(m.channels for m in f.inp.models.values())) if f.inp.models else set()

@@ -42,6 +42,12 @@ def __getattr__(name: str):
     raise AttributeError(name)  # internal: Python's own "no such name"
 
 
+def not_graded_finding_note(one_series: bool) -> str:
+    """The top 10's note on "–"; without regions when the data have one
+    series, since no finding is then about them (0.12.3)."""
+    return t("grade.not_graded_finding_note_one") if one_series else t("grade.not_graded_finding_note")
+
+
 # Never within a sentence that names a D channel (tests/test_report_rules.py).
 ABSOLUTES = ("clearly", "proved", "proves", "definitely", "certainly", "without doubt", "guaranteed")
 # Only in the appendix (stage 1b): the business section must read without them.

@@ -586,7 +586,9 @@ def grades_payload(grades: dict | None, channels: list[str], labels: dict | None
     grades.json's words with the page's labels; the buying line and the
     next steps are the report's own (``report.answers.answer_block``), so
     the page and the report can't give different steps
-    (docs/design/grades_wording.md)."""
+    (docs/design/grades_wording.md). One exception: with grades from before
+    0.12.3 on data with one region or none, the report reads the data and
+    leaves regions out, while the page repeats the grades file."""
     from .report.answers import STANDING_LINE
     head = (grades or {}).get("headline") or {}
     labels = labels or {"models": {}, "channels": {}}
@@ -788,7 +790,7 @@ def _build_payload(ms: ModelSet, model_labels: dict, inputs: "Run | None", sourc
     payload["grades"] = grades_payload(inputs.grades if inputs else None, channels, payload["labels"])
     payload["register"] = register_payload(inputs, ms, payload["labels"]) if exps else None
     geos = sorted({g for r in ms.models.values() for g in r.geos})
-    if geos:
+    if len(geos) > 1:        # one region is the whole page: nothing to pick (0.12.3)
         payload["geos"] = geos
         # The Geo picker's names: the run file's region names, as in the report.
         payload["geo_labels"] = {g: _region_label(inputs.region_labels if inputs else None, g, inputs)

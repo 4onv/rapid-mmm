@@ -587,6 +587,7 @@ ENTRY_QUESTION = {
 FIX_NONE = "None needed."
 FIX_TEST = "Run a geo test on {channel}."
 FIX_VARIATION = "Vary its spend more (by region or over time), or run a test."
+FIX_VARIATION_ONE_SERIES = "Vary its spend more over time, or run a test."      # data with one region or none
 FIX_PROXY = "Add a demand proxy, or run a test."
 FIX_DATA = "Fix the data and refit the models."
 # No "or run a test" here: with one engine agreement stays unchecked whatever
@@ -809,7 +810,8 @@ FIX_RERUN_PRECISE = "Rerun the test for longer, in more regions or with a bigger
 FIX_CALIBRATE = "Calibrate the model on this test."
 FIX_ROUTES = {FIX_TEST: ROUTE_TEST, FIX_SETTLE: ROUTE_TEST, SET_ASIDE_FIX: ROUTE_TEST, FIX_PRIOR: ROUTE_TEST,
               QUESTION_FIX["test"]: ROUTE_TEST, FIX_RERUN_CLEAN: ROUTE_TEST, FIX_RERUN_PRECISE: ROUTE_TEST,
-              FIX_VARIATION: ROUTE_VARIATION, ENTRY_FIX[FLIGHTED]: ROUTE_FLIGHTS,
+              FIX_VARIATION: ROUTE_VARIATION, FIX_VARIATION_ONE_SERIES: ROUTE_VARIATION,
+              ENTRY_FIX[FLIGHTED]: ROUTE_FLIGHTS,
               "run a test": ROUTE_TEST, "more spend variation, or run a test": ROUTE_VARIATION,
               "run flights in off-peak weeks, or run a test": ROUTE_FLIGHTS}
 # Fixes with no route, chosen: a step that a test can stand in for ("…, or
@@ -961,8 +963,9 @@ def action_text(r: Mapping) -> str:
         return FIX_NONE
     also = r.get("also_needed") or []
     steps = [current_step(s) for s in _steps(r)]
-    if FIX_SECOND_MODEL in steps and FIX_VARIATION in steps and FIX_DATA not in steps:
-        rest = [s for s in steps if s not in (FIX_SECOND_MODEL, FIX_VARIATION)]
+    variation = (FIX_VARIATION, FIX_VARIATION_ONE_SERIES)
+    if FIX_SECOND_MODEL in steps and any(s in steps for s in variation) and FIX_DATA not in steps:
+        rest = [s for s in steps if s not in (FIX_SECOND_MODEL, *variation)]
         return SECOND_THEN_SPEND + (f" Also needed: {' '.join(rest)}" if rest else "")
     return current_step(r["action"] + (f" Also needed: {' '.join(also)}" if also else ""))
 

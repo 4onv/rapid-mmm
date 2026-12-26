@@ -1414,6 +1414,8 @@
       h("div", { class: "stack" }, MODELS.map(function (m) {
         var hh = PM[m].health, fitRows = [];
         Object.keys(hh.fit || {}).forEach(function (level) {
+          // Data with one region: the "geo" rows repeat the national ones.
+          if (level === "geo" && JSON.stringify(hh.fit.geo) === JSON.stringify(hh.fit.national)) return;
           ["all", "train", "test"].forEach(function (split) {
             var f = hh.fit[level][split];
             if (f) fitRows.push([flagged(word("level", level) + " · " + T("page.split." + split), split === "test" && holdoutBad(m)),

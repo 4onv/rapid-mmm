@@ -485,8 +485,10 @@ def agenda(f: Facts) -> Slide:
     measures = "both" if {"availability", "distribution"} <= set(ctx) else \
         "distribution" if "distribution" in ctx else "availability"
     return Slide("agenda", "business", t("agenda.kicker"), t("agenda.headline"), "agenda.fixed",
-                 data={"items": [[n, t(f"agenda.{k}"), t(f"agenda.{k}_sub", **(
-                     {"measures": measures} if k == "context" else {}))] for n, k in AGENDA]})
+                 data={"items": [[n, t(f"agenda.{k}"),
+                                  t("agenda.appendix_sub_one") if k == "appendix" and f.inp.one_series else
+                                  t(f"agenda.{k}_sub", **({"measures": measures} if k == "context" else {}))]
+                                 for n, k in AGENDA]})
 
 
 def _finding_strongest(f: Facts):
@@ -875,7 +877,7 @@ def top10(f: Facts) -> Slide:
         if x["grade"] is None:
             x["grade"] = rules.NOT_GRADED
     head = t("top.headline", n=len(out))
-    notes = (([rules.NOT_GRADED_FINDING_NOTE] if aggregate else [])
+    notes = (([rules.not_graded_finding_note(inp.one_series)] if aggregate else [])
              + ([rules.NOT_GRADED_NOTE] if ungraded_channel else [])) if f.graded else []
     return Slide("top10", "business", t("top.kicker"), head, "top10.count", data={"findings": out},
                  footnotes=notes)
@@ -998,8 +1000,10 @@ def context(f: Facts) -> Slide | None:
              competitors=compared, times=fmt.times(comp_ratio) if compared else "",
              accounted=bool(accounted), drivers=join(accounted + [t("driver.seasonality")]))
     return Slide("context", "business", t("context.kicker"), head, "context.growth_and_controls",
-                 data={"panels": panels}, footnotes=[t("context.footnote_named", measures=join(averaged), n=len(averaged))
-                                                      if ctx.get("distribution") else t("context.footnote")]
+                 # One series averages nothing across regions, so the note goes (0.12.3).
+                 data={"panels": panels}, footnotes=([] if inp.one_series else
+                                                     [t("context.footnote_named", measures=join(averaged), n=len(averaged))
+                                                      if ctx.get("distribution") else t("context.footnote")])
                  + _ynote(years))
 
 
@@ -1493,7 +1497,7 @@ def build(inp: Inputs) -> tuple[list[Slide], list[str]]:
         # v0.12: a "–" chip (no grade) is explained on its slide; a missing
         # grade showed an unexplained "•" or an invented C before.
         if (_shows_not_graded(s.data) and rules.NOT_GRADED_NOTE not in s.footnotes
-                and rules.NOT_GRADED_FINDING_NOTE not in s.footnotes):
+                and rules.not_graded_finding_note(inp.one_series) not in s.footnotes):
             s.footnotes.append(rules.NOT_GRADED_NOTE)
     return slides, notes
 

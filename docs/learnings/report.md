@@ -898,3 +898,31 @@ command doesn't have (issue 94).
   effect is national, and the treated regions get their share of it.
 - **No sample business has such a region**, so the tests zero one in
   business F's data and build the whole report, in both languages.
+
+## One series has no regions to speak of
+
+*2026-12-26 · v0.12.3.* On national data the grades said "its spend barely
+varies within regions" ([issue 111](https://github.com/dataloton/rapid-mmm/issues/111)).
+
+- **Build the case and scan every output before fixing the sentences found
+  by reading.** The issue listed five. A business with no region column gave
+  22 to 30 texts naming regions in each output, and one with a single region
+  32 to 61: headings, footnotes, next steps, a cover that said "1 regions".
+- **A choice of one isn't a choice.** A model with one region brought region
+  pages, a regional table and a region picker, all repeating the national
+  figures. Dropping its regions as it is read removed them all at once.
+  They also took a figure with them: the spend levels came from "the model
+  that exports regions", so the count vanished from the channel's page. After
+  removing something, compare the figures too, not only the words.
+- **A corrected sentence can be wrong in a new way.** "Barely varies from
+  week to week" is false of a channel on air every other week: the figure
+  covers the weeks on air. Read what the number measures before wording it,
+  and test on a channel that would show the difference.
+- **Decide from the data, not from a sentence.** The report knows its weekly
+  data, so it also corrects a grades file written before the fix.
+- **The scan found more than words**: with no region column, the chart of a
+  channel's weekly spend was empty under its heading.
+- **Say what may still name regions, and allow only that.** Advice about a
+  geo test does. The tests list those phrases and fail on any other.
+- **pdftotext writes Latin-1 unless told otherwise** (`-enc UTF-8`): a scan
+  for "région" found nothing in the French PDF and looked like a pass.

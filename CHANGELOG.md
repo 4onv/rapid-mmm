@@ -62,7 +62,19 @@ have the details. All data in the repo is synthetic.
   now loads as failed, and the tools, the dashboard, the grades and the
   client report say why. One without that record can't be recognised, so
   refit it too. hb and Robyn were not affected.
-
+- **The report and the dashboard no longer speak of regions the data don't
+  have.** On national data, or a file with one region, the grades said "its
+  spend barely varies within regions", the report was headed "all regions",
+  and the next step was to vary spend "by region". They now say "from week to
+  week while on air" and "over time", in English and French, in every
+  format. A file with one region is reported like national data: no region
+  pages, and no region to pick on the dashboard. Advice about running a test
+  still names regions, since a test needs them. No figure or grade changes,
+  nor any wording for two or more regions. Run `grade_models` again to bring
+  an existing `grades.json` up to date for the dashboard.
+- **On national data, a channel's page in the report drew no weekly spend,**
+  under a heading that promised it, and the count of spend levels was
+  missing there and in the data checks.
 - **`rapid-mmm init` named a next step that refused the file:** the data
   check, on national data or without its extra installed.
 - **`rapid-mmm schedule run` skipped the data check on national data** and
