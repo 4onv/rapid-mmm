@@ -12,7 +12,7 @@ finished files:
 
 - `/` the dashboard ([dashboard.md](dashboard.md)), from business F's
   report run (`report_2026-12-23.json`, the three models the default sample
-  loads in the pinned 0.12.2, with their grades), with links to the
+  loads in the pinned 0.12.3, with their grades), with links to the
   report;
 - `/report/report.html` and `/report/report.pdf`, the client report, and
   `/report/report.json`, the slide model the report writes beside them.
@@ -65,8 +65,8 @@ docker run --rm -p 8080:8080 -e PORT=8080 rapid-mmm-demo
 ```
 
 Then open `http://localhost:8080/`. `--build-arg VERSION=…` picks another
-published release (default `0.12.2`; an earlier one also needs its own run
-file, below). The first build took about
+published release (default `0.12.3`; one before 0.12.2 also needs its own
+run file, below). The first build took about
 12 minutes on my laptop, most of it installing packages and writing the
 report; the runtime image holds none of those packages.
 
@@ -158,8 +158,8 @@ the project is a cheap safety net.
 To publish a new release, change `VERSION` in `deploy/demo/Dockerfile` and
 run the same `gcloud run deploy` command again. If that release ships
 another report run for business F, change the run's file name there in the
-same commit: 0.12.2 ships `report_2026-12-23.json`, where 0.12.1.post1
-shipped `report_2026-12-19.json`.
+same commit: 0.12.2 and 0.12.3 ship `report_2026-12-23.json`, where
+0.12.1.post1 shipped `report_2026-12-19.json`.
 
 To remove everything:
 

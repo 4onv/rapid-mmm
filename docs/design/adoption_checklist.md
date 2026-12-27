@@ -171,7 +171,7 @@ What is already in the repository (added 2026-12-21):
 `rapid_mmm.__version__` and `CITATION.cff`. `tests/test_version.py`
 fails until they match.
 
-Steps, after 0.12.2 is on PyPI and `server.json` on `main` says 0.12.2:
+Steps, after 0.12.3 is on PyPI and `server.json` on `main` says 0.12.3:
 1. Install `mcp-publisher` in PowerShell (from the quickstart), then
    move `mcp-publisher.exe` to a folder on PATH:
 
@@ -182,7 +182,7 @@ Steps, after 0.12.2 is on PyPI and `server.json` on `main` says 0.12.2:
 2. Check the published description has the line (it should print 1):
 
    ```powershell
-   (Invoke-RestMethod https://pypi.org/pypi/rapid-mmm/0.12.2/json).info.description -split "`n" | Select-String -SimpleMatch "mcp-name: io.github.dataloton/rapid-mmm" | Measure-Object | Select-Object -ExpandProperty Count
+   (Invoke-RestMethod https://pypi.org/pypi/rapid-mmm/0.12.3/json).info.description -split "`n" | Select-String -SimpleMatch "mcp-name: io.github.dataloton/rapid-mmm" | Measure-Object | Select-Object -ExpandProperty Count
    ```
 
 3. From the repository root (where `server.json` is), check, log in,
