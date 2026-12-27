@@ -29,7 +29,7 @@ from collections import defaultdict
 from collections.abc import Mapping
 from pathlib import Path
 
-from . import regions
+from . import missing_weeks, number_columns, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import InternalError, UserValueError, require_extra, user_message
@@ -825,6 +825,22 @@ def _read_frame(config: dict):
             what="the fit config's channel_columns is missing or empty.",
             why="channel_columns must map each spend column to a channel name.",
             next_step='add it, e.g. "channel_columns": {"tv_spend": "tv"}.')
+    # xarray's grid turns a missing row, and an empty cell, into a week with no sales.
+    # The dates as pandas read them, since it takes more forms than YYYY-MM-DD.
+    geo = config.get("geo_column")
+    if date in df.columns and (not geo or geo in df.columns):
+        days = df[date].dt.strftime("%Y-%m-%d") if df[date].dtype.kind == "M" else df[date]
+        missing_weeks.check_rows(config["csv_path"], zip(df[geo].astype(str) if geo else [""] * len(df),
+                                                         days.astype(str)), bool(geo))
+    else:
+        missing_weeks.check_file(config["csv_path"], date, geo)
+    for col in (config.get("target_column", "y"), *mapping, *(config.get("control_columns") or [])):
+        if col in df.columns:
+            bad = df[col].isna() | df[col].isin([float("inf"), -float("inf")])
+            if bad.any():
+                row = int(bad.to_numpy().argmax())
+                number_columns.refuse(config["csv_path"], col, "" if df[col].isna().iloc[row] else df[col].iloc[row],
+                                      row + 2)
     return df.rename(columns=mapping), list(mapping.values())
 
 

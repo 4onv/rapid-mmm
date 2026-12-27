@@ -73,6 +73,7 @@ SURFACES = [
     ("geo_data.py", "MCP: design, recommend and analyze tools; analyze-experiment command"),
     ("number_columns.py", "every reader of the data file: init, check and report commands; "
                           "diagnose_data, grade_models, design, recommend and analyze tools"),
+    ("missing_weeks.py", "fit commands; prior-check and ARIMA benchmark commands; re-exports that read the data file"),
     ("carryover.py", "MCP: design_experiment; fit commands (calibration)"),
     ("registry.py", "MCP: experiment tools; analyze-experiment command; fit commands"),
     ("analysis.py", "MCP: analyze_experiment; analyze-experiment command"),

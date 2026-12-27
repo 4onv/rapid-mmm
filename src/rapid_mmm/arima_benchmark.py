@@ -37,7 +37,7 @@ import warnings as _warnings
 from collections import defaultdict
 from pathlib import Path
 
-from . import regions
+from . import missing_weeks, number_columns, regions
 from .errors import (InternalError, MissingExtra, UserRuntimeError, UserValueError,
                      missing_extra)
 from .export_common import _parse_date, data_fingerprint, fit_stats, parse_holdout
@@ -82,13 +82,14 @@ def read_series(config: dict) -> dict:
                            f"the column's name in the file (columns there: {', '.join(raw[0])})."))
     if geo:
         regions.check(path, geo, (r[geo] for r in raw))
+    missing_weeks.check_file(path, date_col, geo)
     sums: dict = defaultdict(lambda: defaultdict(float))
     counts: dict = defaultdict(int)
-    for r in raw:
+    for n, r in enumerate(raw, start=2):        # the header is row 1
         d = _parse_date(r[date_col], f"{path} {date_col}")
         counts[d] += 1
         for col in [target, *controls]:
-            sums[d][col] += float(r[col])
+            sums[d][col] += number_columns.number(path, col, r[col], n)
     dates = sorted(sums)
     y = [sums[d][target] for d in dates]
     exog = [[sums[d][c] / counts[d] for c in controls] for d in dates]

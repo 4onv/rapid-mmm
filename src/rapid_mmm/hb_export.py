@@ -49,7 +49,7 @@ import os
 from collections import defaultdict
 from pathlib import Path, PureWindowsPath
 
-from . import regions
+from . import missing_weeks, number_columns, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import (
@@ -474,6 +474,9 @@ def read_panel(spec: dict) -> dict:
                 why="the target, control and spend columns must hold numbers.",
                 next_step=(f"fix the value on line {i}: no blanks, text or thousands "
                            "separators (use 0 for no spend).")) from None
+        for c, v in cells[(g, d)].items():
+            if not math.isfinite(v):
+                number_columns.refuse(path, c, str(r[c]).strip(), i)
         for c in spec["columns"]:
             if cells[(g, d)][c] < 0:
                 raise UserValueError(
@@ -483,14 +486,7 @@ def read_panel(spec: dict) -> dict:
     geos = sorted({g for g, _ in cells})
     regions.check_config(spec, path, geos if geo_col else [], own=[] if geo_col else geos)
     dates = sorted({d for _, d in cells})
-    missing = [(g, d) for g in geos for d in dates if (g, d) not in cells]
-    if missing:
-        raise UserValueError(
-            what=(f"{path}: every geo needs every date; missing e.g. {missing[0]} "
-                  f"({len(missing)} geo-weeks missing)."),
-            why="the model works on a full geo x week grid.",
-            next_step=("add the missing rows (with 0 spend where nothing ran), or drop the "
-                       "geos or weeks that are incomplete."))
+    missing_weeks.check_file(path, date_col, geo_col)
 
     def grid(col):
         return [[cells[(g, d)][col] for d in dates] for g in geos]

@@ -28,6 +28,13 @@ Every weekly file has the same two key columns:
 
 Any of these **blocks** the fit.
 
+The fit commands refuse a file with a missing week too, whether or not you
+ran the check. If a region wasn't trading for part of the period, leave the
+region out, or start the data when every region was trading. Don't fill the
+weeks before a launch with zero sales: the model would credit the launch to
+the spend that started with it, and `rapid-mmm check` refuses a week with no
+sales.
+
 **National data** (no region column, or one region) is checked for missing
 and repeated weeks against the calendar. The check doesn't look for
 anomalous weeks there, since it finds them by comparing regions: it says so,

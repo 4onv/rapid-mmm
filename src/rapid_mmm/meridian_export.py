@@ -34,7 +34,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import regions
+from . import missing_weeks, regions
 from .calibrate import pull_for_fit, refuse_registered_rows, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserValueError, require_extra, user_message
@@ -1058,8 +1058,11 @@ def build_model(config: dict):
         geo_column = regions.column(config)
         in_file = regions.in_file(config["csv_path"], geo_column)
         regions.check_config(config, config["csv_path"], in_file, own=["national_geo"] if len(in_file) < 2 else [])
+        df = regions.read_frame(csv_path, geo_column, name=config["csv_path"])     # an empty region stops here
+        # Meridian looks for a column called geo when none is named; national data has none.
+        missing_weeks.check_file(config["csv_path"], coords["time"], geo_column if in_file else None)
         data = load.DataFrameDataLoader(
-            df=regions.read_frame(csv_path, geo_column, name=config["csv_path"]),
+            df=df,
             coord_to_columns=load.CoordToColumns(**coords),
             kpi_type=config.get("kpi_type", "revenue"),
             **{k: config[k] for k in mapping_keys if k in config},
