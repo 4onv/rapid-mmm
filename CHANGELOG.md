@@ -14,6 +14,14 @@ have the details. All data in the repo is synthetic.
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-27
+
+National data gets the same care as data by region: the data check reads
+it, and the report and the dashboard no longer speak of regions it doesn't
+have. A region coded `NA` is no longer read as an empty cell, which could
+make a model's totals wrong. The
+[release notes](docs/release/v0.12.3.md) are the short version.
+
 ### Added
 
 - **`rapid-mmm doctor` shows this computer's memory and free disk space,**
@@ -58,10 +66,11 @@ have the details. All data in the repo is synthetic.
   that region's rows could replace another region's, or be left out, so
   totals and returns were wrong with nothing saying so. **If you fitted
   PyMC-Marketing or Meridian on data with such a region, refit it with
-  0.12.3.** An older export whose record of regional spend names that region
-  now loads as failed, and the tools, the dashboard, the grades and the
-  client report say why. One without that record can't be recognised, so
-  refit it too. hb and Robyn were not affected.
+  0.12.3.** Running `grade_models` again isn't enough. An older export whose
+  record of regional spend names that region now loads as failed, and the
+  tools, the dashboard, the grades and the client report say why. One
+  without that record can't be recognised, so refit it too. hb and Robyn
+  were not affected.
 - **The report and the dashboard no longer speak of regions the data don't
   have.** On national data, or a file with one region, the grades said "its
   spend barely varies within regions", the report was headed "all regions",
@@ -70,8 +79,9 @@ have the details. All data in the repo is synthetic.
   format. A file with one region is reported like national data: no region
   pages, and no region to pick on the dashboard. Advice about running a test
   still names regions, since a test needs them. No figure or grade changes,
-  nor any wording for two or more regions. Run `grade_models` again to bring
-  an existing `grades.json` up to date for the dashboard.
+  nor any wording for two or more regions. The dashboard repeats the grades
+  file, so run `grade_models` again, then rebuild the dashboard, to update
+  its wording.
 - **On national data, a channel's page in the report drew no weekly spend,**
   under a heading that promised it, and the count of spend levels was
   missing there and in the data checks.
@@ -90,6 +100,25 @@ have the details. All data in the repo is synthetic.
   A column named for a competitor (`competitor`, `comp_`, `rival`) is now
   offered as a control, and `init` and the data check warn when one is set
   as media.
+
+### Known issues
+
+- **An older run on one region can still speak of regions.** A run with no
+  weekly data, no export with one region and no grades from 0.12.3 doesn't
+  say how many regions there are, so it keeps the wording for several. If you
+  still have the weekly data, run `grade_models` again with it, or add
+  `weekly_data` and `config` to the run file (this fixes the report only).
+- **On national data, a channel's grade can be held down** over a control it
+  has little to do with. It never raises a grade
+  ([issue 110](https://github.com/dataloton/rapid-mmm/issues/110)).
+- **`rapid-mmm check` doesn't notice a config that names a region the file
+  doesn't have.** The fit does, and stops before sampling
+  ([issue 116](https://github.com/dataloton/rapid-mmm/issues/116)).
+- **The same PyMC-Marketing fit with the same seed can give different draws**
+  in a new process. Seen in short test fits; the cause isn't known
+  ([issue 115](https://github.com/dataloton/rapid-mmm/issues/115)).
+- **0.12.2's known issues still apply,** and the new French sentences haven't
+  been reviewed by a native speaker either.
 
 ## [0.12.2] - 2026-12-25
 
