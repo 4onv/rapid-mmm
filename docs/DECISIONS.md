@@ -152,7 +152,7 @@ Entries don't get deleted. A reversed decision is struck through with
 
 ### R28: The dashboard restyle stays its own commit
 - **Date:** 2026-12-09
-- **Decision:** the restyle commit made by the session is kept as its own commit, not rewritten and not pushed with the dataset work.
+- **Decision:** the restyle commit is kept as its own commit, not rewritten and not pushed with the dataset work.
 - **Reason:** it is stylesheet-only and unrelated to the datasets.
 - **Rejected:** folding it into the dataset commits; rewriting it.
 - **Where:** git history.
@@ -1609,16 +1609,20 @@ Moved out of 0.12.3 on 2026-12-25, to a later release than 0.12.4:
 
 To settle with the revenue tests: a re-export of a fit already calibrated on an orders test carries that calibration forward with no warning, and `grading.model_explains` reads revenue even when `kpi_type` is revenue and Meridian ignores the column.
 
-## The 0.12.2 release PR's checklist
-
-On top of [RELEASING.md](RELEASING.md):
-
-- [x] **The hosted demo's pin and run file move together.** `deploy/demo/Dockerfile` installed 0.12.1.post1 and built from that version's `report_2026-12-19.json`, which 0.12.2 doesn't package. *Done 2026-12-25, in the release's own commit:* `VERSION` is 0.12.2 and the run file `report_2026-12-23.json`, and [hosting.md](hosting.md) describes the run (three models). One without the other breaks the demo's build. The image builds only once 0.12.2 is on PyPI.
-- [x] **Business F's geo test moves from 0.12.2 to 0.13** (2026-12-25). It was in [the 0.12.2 list](fitting_plans/v0.12.1_plan.md#next-0122) so that one channel could reach grade A. It isn't built, and no channel on business F is graded A in 0.12.2.
-
 ## Planned (2026-12-25)
 
-What I intend to build and in which release. None of it is built, and a slot can move. The papers say where an approach comes from; each was checked against its publisher's or arXiv's own record on 2026-12-25.
+What I intend to build and in which release. None of it is built unless its entry says so, and a slot can move. The papers say where an approach comes from; each was checked against its publisher's, Crossref's or arXiv's own record when it was added here. The themes from 0.19 on, and daily results adjusted by tests, are my own ideas; the papers beside them are about the method.
+
+### 0.13
+
+Moved here on 2026-12-27 from the 0.12.1 plan, which is removed. Beside [every engine, on any computer](design/engines_everywhere.md).
+
+- **`rapid-mmm studio`:** a no-code front end shipped inside the package, rebuilt from my earlier prototype (its agent rail and its bridge to the MCP server). Read-only first, with four pages: Overview, Grade, Budget and Report. It is built on the published response formats, and accepts requests only from its own page, with a session token.
+- **Rolling holdouts** ([design](design/rolling_holdouts.md)): refit with the end of the training weeks moved forward several times, instead of one final block. Beside each held-out period's score, show how much spend changed in it, labelled Easy, Fair or Hard, so a fit isn't judged only on weeks where little moved. From Tashman (2000), "Out-of-sample tests of forecasting accuracy: an analysis and review", International Journal of Forecasting 16(4), 437–450, [doi:10.1016/S0169-2070(00)00065-0](https://doi.org/10.1016/S0169-2070%2800%2900065-0).
+- **Recovery on the user's own data** ([design](design/recovery_on_own_data.md)): simulate revenue from their own spend with known effects, fit it, and report whether the model gets those effects back. From Talts et al. (2018), "Validating Bayesian Inference Algorithms with Simulation-Based Calibration", [arXiv:1804.06788](https://arxiv.org/abs/1804.06788), and Gelman et al. (2020), "Bayesian Workflow", [arXiv:2011.01808](https://arxiv.org/abs/2011.01808).
+- **"What changed since the last fit"** ([design for the data part](design/data_changes_since_last_fit.md)): for a refit, which returns, grades and recommendations moved, and whether the data, the config or the seed changed.
+- **A geo test on business F,** so one channel can reach grade A. Moved from 0.12.2 on 2026-12-25; no channel on business F is graded A yet.
+- **A native speaker's review of the French.** The French report and the dashboard's language switch shipped in 0.12.2, before the review.
 
 ### 0.13.1, with the Colab handoff
 
@@ -1627,6 +1631,13 @@ What I intend to build and in which release. None of it is built, and a slot can
 ### Geo testing: 0.13.1, or a release of its own
 
 - **Grouping regions when single regions don't balance.** Today a design splits single regions into two even groups. When no such split is balanced, regions could first be combined into larger units that match each other better, and the test run on those. From Chen, Doudchenko, Jiang, Stein and Ying (2023), "Supergeo Design: Generalized Matching for Geographic Experiments", [arXiv:2301.12044](https://arxiv.org/abs/2301.12044). It is meant for cases like business E's "no test we can recommend yet". To check first: whether it helps with only four regions, which leave few ways to combine them.
+
+### 0.13.2, Robyn per region
+
+Moved here when the setup wizard took 0.12.4.
+
+- **Focus: Robyn per region,** nested in the national model, so that the regions add up to the national figures. Today Robyn fits one national series, with the regions summed.
+- **Bugs, all in the report:** a figure that rounds up to the next unit is written in full, "999500" for "1.00M" ([issue 87](https://github.com/dataloton/rapid-mmm/issues/87)); English says "dollar" whatever the currency ([issue 98](https://github.com/dataloton/rapid-mmm/issues/98)); and slide 10's labels and bubbles overlap ([issue 86](https://github.com/dataloton/rapid-mmm/issues/86)).
 
 ### 0.15, evidence
 
@@ -1638,13 +1649,49 @@ What I intend to build and in which release. None of it is built, and a slot can
 - **Share of Search as a weekly brand-health input:** a brand's share of the searches for all brands in its category. From Les Binet's "Share of Search as a predictive metric", a talk at the IPA's EffWorks Global in October 2020 ([IPA](https://ipa.co.uk/knowledge/effectiveness-research-analysis/share-of-search/)). It is a talk, not a paper, and it shows that the measure moves with and ahead of market share, not that one causes the other.
 - **Long-term effects,** following Hanssens's work on how long marketing's effects last: Dekimpe and Hanssens (1995), "The Persistence of Marketing Effects on Sales", Marketing Science 14(1), 1–21, [doi:10.1287/mksc.14.1.1](https://doi.org/10.1287/mksc.14.1.1), and Hanssens, ed. (2018), "Long-Term Impact of Marketing: A Compendium", World Scientific, [doi:10.1142/10704](https://doi.org/10.1142/10704).
 
+### 0.19, tests from start to finish
+
+- **What a client asks that Rapid MMM can't answer yet:** "Is my test running as planned, and when can I look at the result?"
+- **One flow from plan to readout:** the plan, a launch checklist, checks while the test runs, and the readout. Today Rapid MMM designs a test and reads its result, with nothing in between once spend changes. The checks during the test are that spend is delivered as planned, and that nobody reads the result early. Stopping at the first good-looking result makes a false positive more likely: Johari, Koomen, Pekelis and Walsh (2022), "Always Valid Inference: Continuous Monitoring of A/B Tests", Operations Research 70(3), 1806–1821, [doi:10.1287/opre.2021.2135](https://doi.org/10.1287/opre.2021.2135). It builds on [grouping regions](#geo-testing-0131-or-a-release-of-its-own) (supergeos) and [platform lift studies](#any-release).
+
+### 0.20, several outcomes at once
+
+- **What a client asks that Rapid MMM can't answer yet:** "How much of my marketplace and store sales does my online advertising bring in?"
+- **Online, marketplace and retail sales modelled together,** so that a channel's halo (the sales it brings in elsewhere) shows up, and the parts add up to the total. Today a model explains one outcome. On advertising in one channel moving sales in another: Dinner, van Heerde and Neslin (2014), "Driving Online and Offline Sales: The Cross-Channel Effects of Traditional, Online Display, and Paid Search Advertising", Journal of Marketing Research 51(5), 527–545, [doi:10.1509/jmr.11.0466](https://doi.org/10.1509/jmr.11.0466).
+
+### 0.21, alerts after each refresh
+
+- **What a client asks that Rapid MMM can't answer yet:** "Tell me when something has changed and I need to act."
+- **After each refresh, what changed and what to do:** a return or a grade that moved past a set amount, or a check that now fails. The alert comes through the MCP server and, if the user chooses, by email. Today the run history shows which estimates moved, but only when someone asks.
+
 ### Any release
 
 - **Platform lift studies as a test type in the experiment registry** (small). They count for less than a geo test: the platform that sells the ads usually runs and reads them, and they see only the sales that platform can match to a person. How much less is a rule to fix before any is graded. On how such studies find a fair comparison group: Johnson, Lewis and Nubbemeyer (2017), "Ghost Ads: Improving the Economics of Measuring Online Ad Effectiveness", Journal of Marketing Research 54(6), 867–884, [doi:10.1509/jmr.15.0297](https://doi.org/10.1509/jmr.15.0297) ([SSRN 2620078](https://doi.org/10.2139/ssrn.2620078)).
 
+Also from the 0.12.1 plan, with no release set:
+
+- **Vendor and tactic depth:** returns below the channel, by vendor and by tactic.
+- **GeoX, the driver export and the `advise` tool:** described in the [v0.11 plan's roadmap](fitting_plans/v0.11_plan.md#after-v011-roadmap).
+- **Self-improving, layer 1:** named in the plan without a description. To write down before it gets a release.
+- **Backtests for businesses C, D and E** ([design](design/backtesting.md)): not run.
+- **A prior check for Meridian and Robyn fits:** only hb and PyMC-Marketing write `prior_check.json`.
+- **`rapid-mmm connect antigravity`:** built, not yet tried in the app.
+- **The official Python MCP client against `rapid-mmm-server.exe` on Windows:** the tests start the server through Python, not through the installed program.
+- **`scripts/grade_businesses.py` on business C:** regenerating its grades would rewrite its export paths. Write them the way `grade_models` does.
+- **What is left of the December 2026 audit of the exporters and the report.** Compared with the code on 2026-12-27; each one gets an issue once a run shows it.
+  - *Shown by a run:* a Robyn fit adds up too few regions when region-weeks are missing, and accepts weeks missing everywhere ([issue 120](https://github.com/dataloton/rapid-mmm/issues/120)); a health check with no fit figures, or incomplete ones, isn't marked as not assessed ([issue 121](https://github.com/dataloton/rapid-mmm/issues/121)).
+  - *Read in the code, not run:*
+    - hb: a holdout whose dates are outside the data holds nothing out; a re-export keeps the old data fingerprint; the curve-shape check passes when the export has no half-saturation draws.
+    - PyMC-Marketing: nobody checks whether the fit that scores the holdout converged; a fit calibrated only on return-on-spend tests lists no calibrated channels; such tests in a model the user saved aren't read.
+    - Robyn: goodness of fit passes without a holdout, whatever the R²; a one-week test half reads as no holdout; the carryover comes from the last model file by name, not the selected model.
+    - Meridian: a re-export with no earlier fingerprint takes the config's file as the fitted data.
+    - Report: no warning about spend beyond what was seen when no model records its range; media columns missing from the run file are left out without a word.
+  - *Not compared yet:* whether lift, synergy and return-on-spend tests inside the holdout are flagged, whether a converted-prior Meridian fit keeps its calibration in a new folder, whether the other engines' re-exports check that the data are the same, and the audit's points on the server, test design and data checks.
+
 ### After 1.0
 
 - **Channel returns that change over time,** for clients with long histories.
+- **Daily results adjusted by tests.** What a client asks that Rapid MMM can't answer yet: "What did yesterday's spend really bring in?" Multi-touch attribution or the platforms' own reported results, scaled by what the tests found, with a grade that shows how much of each figure rests on tests. Why the raw figures need it: Gordon, Moakler and Zettelmeyer (2023), "Close Enough? A Large-Scale Exploration of Non-Experimental Approaches to Advertising Measurement", Marketing Science 42(4), 768–793, [doi:10.1287/mksc.2022.1413](https://doi.org/10.1287/mksc.2022.1413), compares estimates made without an experiment with the results of experiments.
 
 ### Pilot tooling (no release set)
 
@@ -1654,8 +1701,8 @@ What I intend to build and in which release. None of it is built, and a slot can
 
 - **Robyn's search ranges, one rule for every business (2026-12-23):** on business F the selected model has four of 12 values near an end of their range (two or three would be expected by chance), and online video's true carryover, 0.35, is above its limit of 0.3. To decide: how ranges are chosen, as a rule fixed before any fit and applied to every business, never per dataset after seeing results.
 - **Selecting Robyn's model without its test weeks (2026-12-23), a pull request of its own:** Robyn 3.12.1's `error_score` uses the test weeks ([why](learnings/holdout-leakage.md#robyns-error_score-uses-the-test-weeks)). Proposed: score the Pareto models on training and validation error only, so the test weeks are scored but never used to pick. It changes which model is exported, so existing Robyn exports would need refitting or a note. `test_the_final_model_is_picked_on_the_test_weeks` (`tests/test_robyn_export.py`) holds today's behaviour and fails when this lands. The holdout stays "not clean" after it (Prophet, the penalty range), so `test_no_holdout_leakage` stays an expected failure.
-- **Two faults in the report's money, not fixed:**
-  - Issue 98, for a later release: English sentences still say "dollar" whatever the currency: "the next dollar", "each media dollar" (18 texts in `locales/en.json`; found 2026-12-24). The symbol beside them is right since 0.12.2. French has no such word.
+- **Two faults in the report's money, not fixed, planned for [0.13.2](#0132-robyn-per-region):**
+  - Issue 98: English sentences still say "dollar" whatever the currency: "the next dollar", "each media dollar" (18 texts in `locales/en.json`; found 2026-12-24). The symbol beside them is right since 0.12.2. French has no such word.
   - Issue 87: a figure that rounds up to the next unit is written in full: 999,500 reads "999500", where "1.00M" was meant. It is the same in French; the fix is in `report.fmt._compact`.
 - **Two older faults on the report's slides (found 2026-12-23), not fixed:**
   - Region cards (A1) overlap from about 12 regions up (businesses F and D).

@@ -827,9 +827,8 @@ Details that cost a run:
 - The truth is read only in the final comparison step. A test watches
   every file opened during the predictions for any name containing
   "truth".
-- The local guard hook blocks a path pattern written into a tracked
-  file. Reuse the committed-data scan's `LOCAL_PATH` instead of writing
-  a new pattern.
+- To look for absolute paths, reuse the committed-data scan's
+  `LOCAL_PATH` instead of writing a new pattern.
 
 ## A calibrated fit must stop when it finds no usable test
 
