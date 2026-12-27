@@ -28,12 +28,20 @@ have the details. All data in the repo is synthetic.
 - **An empty cell, `nan` or `inf`** in the sales, spend or control columns
   stops Robyn, the ARIMA benchmark, PyMC-Marketing and hb with the column
   and the row. PyMC-Marketing used to read an empty cell as zero.
+- **A model whose fit figures are missing is no longer called "Healthy"**
+  ([issue 121](https://github.com/dataloton/rapid-mmm/issues/121)). A one-week
+  holdout has no R², and an export can lack its fit figures altogether.
+  The dashboard called both healthy. So did the report, except where the
+  export was already marked as needing review, as PyMC-Marketing's is when
+  its fit figures fail. Both now read "Usable with caution", with what is
+  missing, for exports already made too. No export in the repository
+  changes.
 
 ### Changed
 
-- **Exports already made from such data read "Usable with caution"** at
-  best, with the reason on the dashboard and on the report's model health
-  slide. This works from the weeks an export records, so it can't show
+- **Exports already made from data with weeks missing read "Usable with
+  caution"** at best, with the reason on the dashboard and on the report's
+  model health slide. This works from the weeks an export records, so it can't show
   region-weeks missing inside the holdout or in a region with no spend, a
   gap in a Robyn fit that held weeks out, or anything in an export that
   doesn't record its weeks. If you fitted a model without running
