@@ -27,9 +27,10 @@ import math
 import warnings
 from collections import defaultdict
 from collections.abc import Mapping
+from importlib.util import find_spec
 from pathlib import Path
 
-from . import regions
+from . import missing_weeks, number_columns, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import InternalError, UserValueError, require_extra, user_message
@@ -816,7 +817,10 @@ def extract_health(mmm, fit_seed: int | None = None) -> dict:
 # ---------------------------------------------------------------- fit/load
 
 def _read_frame(config: dict):
-    require_extra("pymc", "rapid-mmm-fit-pymc")
+    """The config's data, checked, and its channels. Only pandas is needed,
+    so a file with missing weeks is refused with or without PyMC-Marketing."""
+    if find_spec("pandas") is None:
+        require_extra("pymc", "rapid-mmm-fit-pymc")
     date = config.get("date_column", "date")
     df = regions.read_frame(config["csv_path"], config.get("geo_column"), parse_dates=[date])
     mapping = config.get("channel_columns")
@@ -825,6 +829,22 @@ def _read_frame(config: dict):
             what="the fit config's channel_columns is missing or empty.",
             why="channel_columns must map each spend column to a channel name.",
             next_step='add it, e.g. "channel_columns": {"tv_spend": "tv"}.')
+    # xarray's grid turns a missing row, and an empty cell, into a week with no sales.
+    # The dates as pandas read them, since it takes more forms than YYYY-MM-DD.
+    geo = config.get("geo_column")
+    if date in df.columns and (not geo or geo in df.columns):
+        days = df[date].dt.strftime("%Y-%m-%d") if df[date].dtype.kind == "M" else df[date]
+        missing_weeks.check_rows(config["csv_path"], zip(df[geo].astype(str) if geo else [""] * len(df),
+                                                         days.astype(str)), bool(geo))
+    else:
+        missing_weeks.check_file(config["csv_path"], date, geo)
+    for col in (config.get("target_column", "y"), *mapping, *(config.get("control_columns") or [])):
+        if col in df.columns:
+            bad = df[col].isna() | df[col].isin([float("inf"), -float("inf")])
+            if bad.any():
+                row = int(bad.to_numpy().argmax())
+                number_columns.refuse(config["csv_path"], col, "" if df[col].isna().iloc[row] else df[col].iloc[row],
+                                      row + 2)
     return df.rename(columns=mapping), list(mapping.values())
 
 
@@ -1181,6 +1201,7 @@ def prior_check_report(config: dict) -> dict | None:
     model_spec the check can't read. It opens the config's data file, so a
     re-export calls it before it overwrites anything."""
     df, channels = _read_frame(config)
+    require_extra("pymc", "rapid-mmm-export-pymc")
     try:
         return pymc_prior_check_for(df, config, channels)
     except UserValueError as e:
@@ -1380,6 +1401,7 @@ def fit(config: dict):
     they survive mmm.save().
     """
     df, channels = _read_frame(config)
+    require_extra("pymc", "rapid-mmm-fit-pymc")
     regions.check_config(config, config["csv_path"],
                          df[config["geo_column"]].unique() if config.get("geo_column") in df.columns else [])
     # Anomaly indicators (plan point 1) become controls, built in memory.

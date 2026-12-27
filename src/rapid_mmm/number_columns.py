@@ -15,6 +15,7 @@ Used wherever the data file is read: the data check's loader
 from __future__ import annotations
 
 import csv
+import math
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import NoReturn
@@ -55,6 +56,15 @@ def refuse(path: str | Path, column: str, value: object, row: int | None = None)
                    "separators, currency signs, percent signs or text), then run this again. In a "
                    "spreadsheet: format the column as Number with no thousands separator before "
                    "saving as CSV. Write a yes/no column, such as an event, as 1 and 0."))
+
+
+def number(path: str | Path, column: str, value: object, row: int) -> float:
+    """One cell as a number, or the refusal: an empty cell and "nan" too,
+    since either would make the week's total wrong."""
+    text = str("" if value is None else value).strip()
+    if not text or not is_number(text) or not math.isfinite(float(text)):
+        refuse(path, column, text, row)
+    return float(text)
 
 
 def check_values(path: str | Path, column: str, values: Iterable[object], first_row: int = 2) -> None:

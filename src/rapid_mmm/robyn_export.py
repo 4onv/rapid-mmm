@@ -41,7 +41,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path, PureWindowsPath
 
-from . import regions
+from . import missing_weeks, number_columns, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
@@ -377,13 +377,14 @@ def read_national(config: dict) -> tuple[list[dict], list[str]]:
     # On national data a lift test may name its region: GEO_LIFT_NOTE says how it is used.
     regions.check_config(config if geo else {**config, "calibration": None}, path,
                          {r[geo] for r in raw} if geo else [])
+    missing_weeks.check_file(path, date_col, geo)
     sums: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     counts: dict[str, int] = defaultdict(int)
-    for r in raw:
+    for n, r in enumerate(raw, start=2):        # the header is row 1
         d = _parse_date(r[date_col], f"{path} {date_col}")
         counts[d] += 1
         for col in [target, *media, *controls]:
-            sums[d][col] += float(r[col])
+            sums[d][col] += number_columns.number(path, col, r[col], n)
     rows = []
     for d in sorted(sums):
         row = {date_col: d}

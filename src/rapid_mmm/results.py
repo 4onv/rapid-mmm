@@ -41,7 +41,7 @@ from functools import lru_cache, partial
 from pathlib import Path
 from typing import Mapping
 
-from . import regions
+from . import missing_weeks, regions
 from .errors import InternalError, UserFileNotFoundError, UserKeyError, UserValueError
 from .health_rules import STANDARD as CONVERGENCE_STANDARD
 from .health_rules import sampler_checks
@@ -501,7 +501,7 @@ class MMMResults:
             spend_range=info.get("spend_range") or {},
             period_weeks=info.get("period_weeks"),
             carryover=info.get("carryover") or {},
-            health=regions.with_check(info),
+            health=missing_weeks.with_check(info, regions.with_check(info)),
             calibration_recorded="calibration" in info,
             calibration_kind=(info.get("calibration") or {}).get("kind", "roi_prior"),
             calibration_experiments=info.get("calibration_experiments") or {},

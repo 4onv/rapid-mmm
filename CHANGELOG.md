@@ -14,6 +14,31 @@ have the details. All data in the repo is synthetic.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A weekly file with rows missing is no longer fitted** ([issue 120](https://github.com/dataloton/rapid-mmm/issues/120)). With 10
+  region-weeks missing from business F, Robyn read 674.2M of revenue where
+  the whole file has 681.9M, and PyMC-Marketing fitted the holes as weeks
+  with no sales. Neither said so. Every engine and the ARIMA benchmark now
+  stop and name the region and the weeks. They also stop when a week is
+  missing from every region, because spend before the gap would carry over
+  into the week after it as if no time had passed. Robyn and the ARIMA
+  benchmark add up several rows for one region and week, and now stop when
+  some weeks have more rows than others: give each week one row.
+- **An empty cell, `nan` or `inf`** in the sales, spend or control columns
+  stops Robyn, the ARIMA benchmark, PyMC-Marketing and hb with the column
+  and the row. PyMC-Marketing used to read an empty cell as zero.
+
+### Changed
+
+- **Exports already made from such data read "Usable with caution"** at
+  best, with the reason on the dashboard and on the report's model health
+  slide. This works from the weeks an export records, so it can't show
+  region-weeks missing inside the holdout or in a region with no spend, a
+  gap in a Robyn fit that held weeks out, or anything in an export that
+  doesn't record its weeks. If you fitted a model without running
+  `rapid-mmm check` first, run it on that file.
+
 ### Docs
 
 - [What I plan to build](docs/DECISIONS.md#planned-2026-12-25) gains four

@@ -13,7 +13,7 @@ import math
 from statistics import median
 
 from .. import grades as grading_words
-from .. import regions
+from .. import missing_weeks, regions
 from ..grades import also_limited_by
 from ..i18n import capped, formats, has, join, sentence, seq, t
 from ..known_text import known
@@ -1626,12 +1626,14 @@ def health(f: Facts) -> Slide:
         head = t("a17.headline_out", lead=lead, n=n_out) if n_out else t("a17.headline", lead=lead)
     robyn_shown = any(m.engine == "robyn" for m in f.models) or any(
         lo["engine"] == "robyn" for lo in inp.left_out_health.values())
+    short = [_ename(m) for m in f.models if missing_weeks.marked(m.results.model_health())]
     return Slide("table", "appendix", t("a17.kicker"), head, "a17.pass_and_left_out",
                  data={"columns": cols, "rows": rows},
                  footnotes=[seq(t("a17.footnote", **{"pass": fmt.index(PASS_R_HAT, 2)},
                                   review=fmt.index(REVIEW_R_HAT, 2)), t("a17.robyn") if robyn_shown else "")]
                  + ([t("a17.regions")] if any(regions.failed(lo["health"]) for lo in inp.left_out_health.values())
                     else [])
+                 + ([t("a17.weeks", models=join(short), n=len(short))] if short else [])
                  + f.robyn_note() + f.point_only_note())
 
 

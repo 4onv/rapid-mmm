@@ -908,6 +908,49 @@ tests in `tests/test_national_data.py` fail with this fault put back.
 
 Tests: `tests/test_na_region.py`.
 
+## A missing row was added up as nothing
+
+*2026-12-27, v0.12.4* ([issue 120](https://github.com/dataloton/rapid-mmm/issues/120)).
+I removed 10 of `on_toronto`'s weeks from business F's file and read it
+with each engine, then did the same with 8 weeks removed from every region:
+
+| | 10 region-weeks missing | 8 weeks missing everywhere |
+|---|---|---|
+| Robyn | 674.2M for 681.9M, nothing said | accepted |
+| ARIMA benchmark | adds up the same way | accepted |
+| PyMC-Marketing | 674.2M, the holes as zero sales | accepted |
+| hb | refused | accepted |
+| Meridian | refused, without naming the region | refused |
+
+With its prior check on, PyMC-Marketing stopped at "nan% to nan%" instead.
+That is how business F's config is set, so I first thought it always did;
+`init` leaves the check off.
+
+- **A gap changes figures too.** Engines count weeks by position. At a
+  carryover of 0.6 over 13 weeks, TV's effective spend in the week after
+  the gap came out 45.5% too high.
+- **Compare names as the engines do.** My first version stripped the spaces
+  around a region, so `on_toronto ` with a space passed the check and was
+  then fitted as a second region.
+- **Use the dates the engine will use.** PyMC-Marketing reads dates through
+  pandas, which takes forms the other engines refuse. A check on the file's
+  text found no gap in `01/02/2023`.
+- **A warning can raise a model's standing.** Added to an export with no
+  health record, the new check made "unknown" into "usable with caution",
+  and the model would have entered the grades and the report.
+- **A refusal needs a way through for data that is right.** A region that
+  opened partway through has no rows to add. Zero sales looks like the
+  answer and isn't: with 26 zero weeks put in front of `on_toronto`, a
+  simple regression gave search a return of 26.59 where it was 2.45 from the
+  launch on. Leaving incomplete weeks out for every region doesn't work in
+  the middle of the period either, since that makes a gap.
+- **The client report** stops on such data when its run file names the
+  weekly data and the config. Without them it was built from the short
+  totals: no slide showed the 674M, but media's share of revenue is worked
+  out from it.
+
+Tests: `tests/test_missing_weeks.py`.
+
 ## A re-export keeps nothing from another fit
 
 v0.12 (sweep HIGH 8, 9). Re-exporting a saved model writes over an

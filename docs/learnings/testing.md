@@ -373,6 +373,14 @@ a test that applies elsewhere. The allowed reasons came from the 3.15
 suite's `-rs` output. A probe test with a missing core package failed
 the run, and an opt-in fit skip didn't.
 
+*2026-12-27, v0.12.4.* CI installs `.[dev,report]` and no engine. The
+PyMC-Marketing cases of `tests/test_missing_weeks.py` passed with that
+engine installed and failed on all eight CI jobs (13 tests), because
+`_read_frame` asked for the extra before it opened the file. Reading and
+checking the file needs only pandas, so `fit` now asks for the extra
+after the read, and the cases run in CI. When a test calls an engine's
+module, run it once where that engine isn't installed.
+
 ## Find installed commands in the scripts folder, not next to python
 
 v0.12. `test_installed_old_command_exists_next_to_the_new_one` looked
