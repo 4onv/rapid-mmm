@@ -23,7 +23,7 @@ not a real advertiser.
 |---|---|---|
 | `source/` | The v6 zip as it came, byte for byte (`.gitattributes` `-text`; sizes and hashes in `source_manifest.json`) | yes, except the two workbooks |
 | `source/data/raw/*.xlsx`, `source/data/clean/*.xlsx` | Raw (11.3 MB) and cleaned (11.8 MB) workbooks | **no** (`.gitignore`); `scripts/business_e_generate.py` rebuilds them |
-| `source/generator/` | The original generator (absolute `/home/claude/` paths) | yes, untouched |
+| `source/generator/` | The original generator (absolute paths inside) | yes, untouched |
 | `generator/` | Our copy: paths relative (`BUSINESS_E_BASE`), seed pickles renamed `seed_*.pkl` | yes |
 | `weekly.csv` | Region-week model data, 624 rows | yes |
 | `media_detail.csv` | Vendor × funnel × region × week side file | yes |

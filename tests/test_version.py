@@ -56,14 +56,14 @@ def server_json_versions(server: dict) -> dict[str, str]:
 def test_server_json_names_the_package_version():
     """The registry entry points at a PyPI release by version, so a release
     whose bump forgets server.json would list the previous release
-    (docs/design/adoption_checklist.md, section 3)."""
+    (docs/RELEASING.md, sections 2 and 7)."""
     server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
     found = server_json_versions(server)
     assert len(found) >= 2, f"server.json lists no package: {found}"
     wrong = {k: v for k, v in found.items() if v != rapid_mmm.__version__}
     assert not wrong, (f"rapid_mmm.__version__ is {rapid_mmm.__version__}, but {wrong}; "
                        "the release's version bump updates server.json too "
-                       "(docs/design/adoption_checklist.md, section 3)")
+                       "(docs/RELEASING.md, section 2)")
 
 
 def test_server_json_versions_reads_every_package():

@@ -14,6 +14,20 @@ have the details. All data in the repo is synthetic.
 
 ## [Unreleased]
 
+### Docs
+
+- [What I plan to build](docs/DECISIONS.md#planned-2026-12-25) gains four
+  themes: tests run from start to finish, several outcomes in one model,
+  alerts after each refresh, and daily results adjusted by tests.
+- The [release checklist](docs/RELEASING.md) gives its checks before a
+  commit as plain steps, and the MCP Registry tool's install command.
+- **Removed:** the adoption checklist, the 0.12.1 plan and the 0.12 plan's
+  distribution section. What the 0.12.1 plan still had open is now in
+  [DECISIONS.md](docs/DECISIONS.md#planned-2026-12-25), beside a new entry
+  for 0.13.2: Robyn per region.
+- **The 0.12.3 release notes** now say the `NA` region fault is confirmed
+  on Meridian's input: 1 of 12 regions was dropped.
+
 ## [0.12.3] - 2026-12-27
 
 National data gets the same care as data by region: the data check reads
@@ -217,7 +231,7 @@ the report recommends one only when it can answer. The
 - **The hosted demo's image** installs 0.12.2 and builds business F's
   three-model report.
 - **Tests don't depend on the order they run in:** the server's cached models are emptied around every test, `scripts/` is on the path for all of them, and a test that starts the server has time limits and shows the server's own error text when it fails. No product code changed.
-- **Plans and notes:** [DECISIONS.md](docs/DECISIONS.md#planned-2026-12-25) lists what is planned and in which release; business F's geo test moves to 0.13. [The 0.12.1 plan](docs/fitting_plans/v0.12.1_plan.md)'s next lists gain, for 0.12.2, a prior predictive check for hb and PyMC-Marketing (a note only), keyed fingerprints per week, `graded_at` in grades.json and yearly seasonality terms for Meridian; and for 0.13, rolling holdouts labelled by how much spend changed, recovery on the user's own data, "what changed since the last fit" and reports in French. [The 0.12.1 release notes](docs/release/v0.12.1.md) are now the ones published with 0.12.1.post1.
+- **Plans and notes:** [DECISIONS.md](docs/DECISIONS.md#planned-2026-12-25) lists what is planned and in which release; business F's geo test moves to 0.13. The 0.12.1 plan (removed after 0.12.3)'s next lists gain, for 0.12.2, a prior predictive check for hb and PyMC-Marketing (a note only), keyed fingerprints per week, `graded_at` in grades.json and yearly seasonality terms for Meridian; and for 0.13, rolling holdouts labelled by how much spend changed, recovery on the user's own data, "what changed since the last fit" and reports in French. [The 0.12.1 release notes](docs/release/v0.12.1.md) are now the ones published with 0.12.1.post1.
 
 ### Fixed
 
@@ -734,12 +748,12 @@ the report recommends one only when it can answer. The
 - Two promises in [validation.md](docs/validation.md) move from 0.12 to
   0.13: the check for search that follows unmeasured demand, and
   PyMC-Marketing's reparameterized curve (a dated DECISIONS entry). A new
-  [adoption checklist](docs/design/adoption_checklist.md) lists the
-  GitHub topic, awesome-list entries and MCP registries to submit to by
-  hand, each checked against its page on 2026-12-21. For the official
-  MCP Registry, the README carries the `mcp-name` line and a
-  `server.json` at the root starts the server as `rapid-mmm server`;
-  `tests/test_version.py` holds its versions to the package's.
+  adoption checklist (removed after 0.12.3) lists the GitHub topic,
+  awesome-list entries and MCP registries to submit to by hand, each
+  checked against its page on 2026-12-21. For the official MCP Registry,
+  the README carries the `mcp-name` line and a `server.json` at the root
+  starts the server as `rapid-mmm server`; `tests/test_version.py` holds
+  its versions to the package's.
 
 ### Corrected
 

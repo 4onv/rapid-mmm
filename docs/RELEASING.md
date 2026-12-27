@@ -105,9 +105,8 @@ Back to the [README](../README.md) or the [CHANGELOG](../CHANGELOG.md).
 - [ ] No client name appears in a staged or tracked file's path or
   contents. Client names are never written in the repo: they live in
   `.client-names.txt` at the repo root, one per line (`#` starts a
-  comment), which is git-ignored and stays on this machine. Create it
-  if it's missing. Run this after staging; both commands should print
-  nothing:
+  comment), which is git-ignored. Create it if it's missing. Run this
+  after staging; both commands should print nothing:
 
   ```powershell
   $names = Get-Content .client-names.txt | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") }
@@ -141,16 +140,19 @@ Back to the [README](../README.md) or the [CHANGELOG](../CHANGELOG.md).
   ```
 
 - [ ] Stage explicit paths only, never `git add -A` or `git add .`.
-- [ ] **The guard hooks pass, and nobody loosened them.** On this
-  machine, git runs local guards on every commit and merge:
-  - `pre-commit` and `pre-merge-commit` scan the staged content of each
-    file for absolute local paths, client names and files over 50 MB;
-  - `commit-msg` rejects attribution lines.
+- [ ] **Every commit in the release passes four checks.** If one fails, fix
+  the cause before committing:
+  - **No absolute paths:** the scan above, without its `-- data`, finds
+    none beyond the few examples in the docs and tests.
+  - **No client data:** the client-name scan above prints nothing.
+  - **No file over 50 MB:** the size check above prints nothing.
+  - **No attribution lines** in a commit message since the last release.
+    This should print nothing:
 
-  The guards live outside the repo and repeat the scans above
-  automatically; they are not a reason to skip them. If one blocks, fix
-  the cause. Never commit with `--no-verify`, and never edit a guard or
-  its allowlist to get a release through.
+    ```powershell
+    $last = git describe --tags --abbrev=0
+    git log "$last..HEAD" --format=%B | Select-String -Pattern "co-authored-by|generated with"
+    ```
 
 - [ ] **Community files present** and current: `CONTRIBUTING.md`,
   `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CITATION.cff` (its `version` and
@@ -384,9 +386,15 @@ number.
 8. [ ] **Publish to the official MCP Registry** once the version is on
    PyPI: the registry checks the PyPI package, whose description must
    carry the `mcp-name` line at the end of `docs/pypi_description.md`.
-   Install `mcp-publisher` once
-   ([adoption checklist](design/adoption_checklist.md#3-official-mcp-registry),
-   step 1), then from the repository root at the tag:
+   Install `mcp-publisher` once (from the registry's
+   [quickstart](https://modelcontextprotocol.io/registry/quickstart)),
+   then move `mcp-publisher.exe` to a folder on PATH:
+
+   ```powershell
+   $arch = if ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -eq "Arm64") { "arm64" } else { "amd64" }; Invoke-WebRequest -Uri "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_windows_$arch.tar.gz" -OutFile "mcp-publisher.tar.gz"; tar xf mcp-publisher.tar.gz mcp-publisher.exe; rm mcp-publisher.tar.gz
+   ```
+
+   Then, from the repository root at the tag:
 
    ```powershell
    $v = "X.Y.Z"

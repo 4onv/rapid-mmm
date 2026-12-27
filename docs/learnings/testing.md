@@ -340,6 +340,12 @@ checks every relative link and `#anchor` in `README.md` and the tracked
 It found no broken link in v0.11. It failed once on each of a misspelled
 file, a missing anchor and a wrong slug rule, run in fresh clones.
 
+*2026-12-27, v0.12.4.* A removed page listed in `.git/info/exclude` counts
+as ignored too, so a link still pointing to it passes in that checkout and
+fails everywhere else, CI included. I put the old link back to see the
+test fail, and it passed. After removing a page, run the link test in a
+fresh clone, which has no such list.
+
 ## Code scanning alerts in test code: fix the pattern, don't dismiss it
 
 *2026-12-13, v0.11.0.* CodeQL raised three alerts on test helpers that

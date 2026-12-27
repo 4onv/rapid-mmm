@@ -51,7 +51,7 @@ Changed after code review, 2026-12-21:
   Records don't keep the design's carryover levels, so the note says only
   that fewer weeks show less of any carryover. A registered early read
   keeps the warning on its revision.
-Plan item: [v0.12.1 plan, 3b](../fitting_plans/v0.12.1_plan.md#3b-aa-style-placebo-checks).
+Shipped in 0.12.1, as item 3b of its plan.
 
 Three A/A-style placebo checks. Each asks one question: when nothing
 changes, do we see nothing? None touches `grading.py`, `grades.py`, the
