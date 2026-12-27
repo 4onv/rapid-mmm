@@ -27,6 +27,7 @@ import math
 import warnings
 from collections import defaultdict
 from collections.abc import Mapping
+from importlib.util import find_spec
 from pathlib import Path
 
 from . import missing_weeks, number_columns, regions
@@ -816,7 +817,10 @@ def extract_health(mmm, fit_seed: int | None = None) -> dict:
 # ---------------------------------------------------------------- fit/load
 
 def _read_frame(config: dict):
-    require_extra("pymc", "rapid-mmm-fit-pymc")
+    """The config's data, checked, and its channels. Only pandas is needed,
+    so a file with missing weeks is refused with or without PyMC-Marketing."""
+    if find_spec("pandas") is None:
+        require_extra("pymc", "rapid-mmm-fit-pymc")
     date = config.get("date_column", "date")
     df = regions.read_frame(config["csv_path"], config.get("geo_column"), parse_dates=[date])
     mapping = config.get("channel_columns")
@@ -1197,6 +1201,7 @@ def prior_check_report(config: dict) -> dict | None:
     model_spec the check can't read. It opens the config's data file, so a
     re-export calls it before it overwrites anything."""
     df, channels = _read_frame(config)
+    require_extra("pymc", "rapid-mmm-export-pymc")
     try:
         return pymc_prior_check_for(df, config, channels)
     except UserValueError as e:
@@ -1396,6 +1401,7 @@ def fit(config: dict):
     they survive mmm.save().
     """
     df, channels = _read_frame(config)
+    require_extra("pymc", "rapid-mmm-fit-pymc")
     regions.check_config(config, config["csv_path"],
                          df[config["geo_column"]].unique() if config.get("geo_column") in df.columns else [])
     # Anomaly indicators (plan point 1) become controls, built in memory.

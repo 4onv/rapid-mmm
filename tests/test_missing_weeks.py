@@ -16,7 +16,7 @@ import pytest
 from rapid_mmm import arima_benchmark, hb_export, missing_weeks
 from rapid_mmm import meridian_export as mx
 from rapid_mmm import robyn_export as rx
-from rapid_mmm.errors import UserValueError
+from rapid_mmm.errors import MissingExtra, UserValueError
 from rapid_mmm.export_common import spend_range_fields
 from rapid_mmm.results import MMMResults
 
@@ -66,6 +66,27 @@ def pymc(path, **changes):
 
 
 ENGINES = {"Robyn": robyn, "ARIMA": arima, "hb": hb, "PyMC-Marketing": pymc}
+
+
+def test_without_pymc_marketing_the_file_is_still_checked_and_the_fit_still_stops(tmp_path, monkeypatch):
+    from rapid_mmm import pymc_export
+
+    def missing(extra, for_what):
+        raise MissingExtra(what=f"{for_what} needs the {extra} extra.", why="made up", next_step="made up", extra=extra)
+
+    monkeypatch.setattr(pymc_export, "require_extra", missing)
+    with pytest.raises(UserValueError, match="10 geo-weeks are missing in on_toronto"):
+        pymc_export.fit(config("pymc", write(tmp_path / "weekly.csv", [r for r in ROWS if not in_hole(r)])))
+    # The next step in each, so neither can pass by stopping further on.
+    for step in ("check_config", "pymc_prior_check_for"):
+        monkeypatch.setattr(pymc_export.regions if step == "check_config" else pymc_export, step,
+                            lambda *a, **k: pytest.fail("went on without the extra"))
+    for go in (pymc_export.fit, pymc_export.prior_check_report):
+        with pytest.raises(MissingExtra):
+            go(config("pymc", F / "weekly.csv"))
+    monkeypatch.setattr(pymc_export, "find_spec", lambda name: None)      # nor pandas
+    with pytest.raises(MissingExtra):
+        pymc_export._read_frame(config("pymc", F / "weekly.csv"))
 
 
 @pytest.mark.parametrize("engine", ENGINES)
