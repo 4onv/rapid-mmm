@@ -530,6 +530,7 @@
    "footnotes": [
     "Dot: each model's most likely value; line: its 90% range. Grey bar: share of media spend.",
     "For Robyn, the range shows how much its candidate models differ, not statistical uncertainty.",
+    "Robyn doesn't predict the weeks left out of the fit better than a forecast with no media, so read its returns with caution.",
     "–: not graded. This report has no evidence grades for these channels yet."
    ],
    "banner": null,
@@ -3371,7 +3372,7 @@
     "columns": [
      {
       "label": "Model",
-      "w": 0.22
+      "w": 0.18
      },
      {
       "label": "Status",
@@ -3379,21 +3380,25 @@
      },
      {
       "label": "Verdict",
-      "w": 0.22
+      "w": 0.18
+     },
+     {
+      "label": "Against no media",
+      "w": 0.15
      },
      {
       "label": "Max R-hat",
-      "w": 0.12,
+      "w": 0.11,
       "align": "end"
      },
      {
       "label": "Divergences",
-      "w": 0.12,
+      "w": 0.11,
       "align": "end"
      },
      {
       "label": "Media revenue per $1 (90%)",
-      "w": 0.22,
+      "w": 0.17,
       "align": "end"
      }
     ],
@@ -3411,6 +3416,10 @@
        },
        {
         "t": "Usable with caution"
+       },
+       {
+        "t": "Better",
+        "tone": "up"
        },
        {
         "t": "1.010"
@@ -3438,6 +3447,10 @@
         "t": "Usable with caution"
        },
        {
+        "t": "Better",
+        "tone": "up"
+       },
+       {
         "t": "1.040"
        },
        {
@@ -3463,6 +3476,10 @@
         "t": "Usable with caution"
        },
        {
+        "t": "No better",
+        "tone": "warn"
+       },
+       {
         "t": "not applicable"
        },
        {
@@ -3486,6 +3503,7 @@
    },
    "footnotes": [
     "Standard: R-hat ≤ 1.01 passes, ≤ 1.05 needs review, above fails, and undefined R-hat fails the convergence check; divergences in under 1% of the model's samples. A model that fails is never shown as a number, because a number on a page gets quoted. Robyn doesn't sample, so R-hat doesn't apply to it.",
+    "Against no media: Robyn predicts the weeks left out of the fit no better than a forecast with no media (average error 9.0%, against 8.7%), so its media effects add little to the fit. Read its returns with caution. PyMC-Marketing and Meridian predict the weeks left out of the fit better than a forecast with no media. The comparison slightly favours Meridian and Robyn, whose engines had already drawn on those weeks.",
     "For Robyn, the range shows how much its candidate models differ, not statistical uncertainty."
    ],
    "banner": null,

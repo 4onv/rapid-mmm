@@ -483,6 +483,22 @@ it replaces:
 "translations": {"fr": {"Atlantic": "Atlantique"}}
 ```
 
+`"benchmark"` names the folder that `rapid-mmm-benchmark-arima` wrote, as a
+path from the run file:
+
+```json
+"benchmark": "arima"
+```
+
+The report then says whether each model predicts the held-out weeks better
+than a forecast with no media, and a model that doesn't is at best "Usable
+with caution". Without the key, the report reads the forecast listed in the
+`models.json` beside the run file, if there is one. With neither, the model
+health slide says the comparison wasn't made, and the steps to make it are
+printed in the terminal. The models
+need a [`holdout`](evidence.md#no-media-benchmark-arima) at the end of the
+data: one fitted on every week has nothing to compare.
+
 The report's notes list the names shown as written. A translation no native
 speaker has reviewed says so in every slide's footer.
 

@@ -16,7 +16,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from .. import i18n, regions
-from ..errors import UserFacingError, UserValueError, require_extra
+from ..errors import UserFacingError, UserFileNotFoundError, UserValueError, require_extra
+from ..evidence import UNBEATEN, Benchmark, folder_kind, media_adds, unbeaten
 from ..i18n import DEFAULT, PSEUDO, resolve, t
 from ..results import MMMResults, quantile
 from . import fmt
@@ -286,6 +287,8 @@ class Inputs:
     left_out_health: dict = field(default_factory=dict)  # key -> {"engine", "health"}: checks only
     health: dict = field(default_factory=dict)           # healthy key -> standard-applied health
     one_region_export: bool = False        # the exports name one region between them
+    benchmarks: dict = field(default_factory=dict)       # no-media forecasts: name -> Benchmark
+    media_adds: dict = field(default_factory=dict)       # healthy key -> [evidence.media_adds per benchmark]
 
     def period_dates(self) -> tuple[str, str] | None:
         if not self.period or "/" not in self.period:
@@ -394,6 +397,50 @@ def run_language(run_path: str | Path, lang: str | None = None) -> str:
     return DEFAULT
 
 
+def run_benchmarks(run: dict, root: Path, who: str = "the report") -> dict:
+    """The no-media forecasts a run's models are set against (issue 128): the
+    folder the run file names as ``"benchmark"``, else those listed in the
+    ``models.json`` beside it, which the tools read."""
+    root = Path(root)
+    if "benchmark" in run:
+        named = run["benchmark"]
+        if not isinstance(named, str) or not named.strip():
+            raise UserValueError(
+                what=f"the run file's benchmark is {named!r}.",
+                why="benchmark must be the folder that rapid-mmm-benchmark-arima wrote, relative to the run file.",
+                next_step='write it as "benchmark": "<folder>", or remove it from the run file.')
+        folder = root / named
+        refuse_truth(folder, who, root=root)
+        if not (folder / "model_info.json").is_file():
+            raise UserFileNotFoundError(
+                what=f"the run file's benchmark, {folder}, has no model_info.json.",
+                why="benchmark must be the folder that rapid-mmm-benchmark-arima wrote, relative to the run file.",
+                next_step="correct the folder in the run file, or run rapid-mmm-benchmark-arima into it.")
+        if (kind := folder_kind(folder)) != "benchmark":
+            raise UserValueError(
+                what=f"the run file's benchmark, {folder}, isn't a no-media forecast (its kind is {kind!r}).",
+                why="the models are compared with a forecast that uses no media, from rapid-mmm-benchmark-arima.",
+                next_step="name the folder that rapid-mmm-benchmark-arima wrote; a model goes under models.")
+        return {folder.name: Benchmark.load(folder)}
+    listing = root / "models.json"
+    if not listing.is_file():
+        return {}
+    try:
+        entries = read_json(listing, root)
+        folders = {str(name): root / folder for name, folder in entries.items()}
+    except (ValueError, AttributeError, TypeError) as e:
+        if isinstance(e, UserFacingError):
+            raise
+        raise UserValueError(
+            what=f"{listing} can't be read as a list of models.",
+            why=f"{who} looks there for a no-media forecast to compare the models with.",
+            next_step='correct it to {"name": "folder"} pairs, or name the forecast\'s folder as "benchmark" '
+                      "in the run file.") from None
+    return {name: Benchmark.load(folder) for name, folder in folders.items()
+            if not is_truth_path(folder, root) and (folder / "model_info.json").is_file()
+            and folder_kind(folder) == "benchmark"}
+
+
 def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
     """Read a run file. ``overrides`` replace its top-level keys (a test
     config, e.g. ``{"scenarios": {...}}``), so no copy of the run file is
@@ -408,6 +455,7 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
     left_health, all_health = {}, {}   # health only: a left-out model's numbers are never kept
     period, one_region = None, set()
     entries = run["models"]
+    benchmarks, adds = run_benchmarks(run, root), {}
     for key, spec in entries.items():
         folder = root / spec["export"]
         refuse_truth(folder, root=root)
@@ -428,6 +476,10 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
             left_out[key] = status
             left_health[key] = {"engine": spec["engine"], "status": status, "health": its_health}
             continue
+        adds[key] = [media_adds(key, r, b) for b in benchmarks.values()]
+        if status == "PASS" and unbeaten(adds[key]):       # as the tools and the dashboard lower it
+            status = "REVIEW"
+            its_health = {**its_health, "status": status, "summary": UNBEATEN}
         all_health[key] = its_health
         models[key] = model_stats(key, spec["engine"], r, status)
     models = dict(sorted(models.items(), key=lambda kv: ENGINE_ORDER.index(kv[1].engine)
@@ -487,7 +539,8 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
     inp = Inputs(root, run, models, left_out, grades, exps, opt("readout_checks", rj),
                  weekly, config, validation, media, period, left_health, all_health,
                  # Two exports with a region each are two regions, not one series.
-                 len(one_region | regions.of_models(m.results for m in models.values())) == 1)
+                 len(one_region | regions.of_models(m.results for m in models.values())) == 1,
+                 benchmarks, adds)
     inp.region_pages   # a bad value stops here, not after the slides are built
     return inp
 

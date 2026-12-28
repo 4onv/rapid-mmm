@@ -45,6 +45,22 @@ have the details. All data in the repo is synthetic.
   export with no overall status or no list of checks, or a Robyn export that
   doesn't say whether its search converged, can't be "Healthy". No verdict or
   grade changes for the models in the repository.
+- **The report says when a model doesn't beat a forecast with no media**
+  ([issue 128](https://github.com/dataloton/rapid-mmm/issues/128)), as
+  `get_model_health` already did. The model health slide has a column for it
+  and gives both errors, the channel returns slide says to read that model's
+  returns with caution, and a "Healthy" model becomes "Usable with caution".
+  A dashboard built from a run file does the same. The forecast is the folder
+  the run file names under `"benchmark"`, or one listed in the `models.json`
+  beside it. When there is none, the slide says that part of what the models
+  credit to media may be trend or seasonality. The steps to make the
+  comparison are printed by `rapid-mmm report`, never in the files it writes
+  for a client: the command, the `[arima]` extra, and a refit first when the
+  models left no weeks out.
+  On sample A, Robyn doesn't beat the forecast; its verdict was already
+  "Usable with caution".
+- **A French dashboard with a no-media forecast showed its comparison summary
+  in English**, because the forecast's sentence had no translation.
 
 ### Changed
 

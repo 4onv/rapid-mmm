@@ -504,6 +504,36 @@ wasn't enough: "Model looks good." got through.
 An undefined R-hat or effective sample size (NaN) fails, as an undefined
 R-hat always has. A missing one is "not assessed".
 
+## A check one reader can't see
+
+v0.12.4, [issue 128](https://github.com/dataloton/rapid-mmm/issues/128). One
+function gives a model's verdict since issue 126, but it reads the model's own
+export. The no-media forecast is an export of its own, listed in
+`models.json`. The tools load that file; the report and `--run` dashboards
+load the models the run file names, so they never saw the forecast. Sample A
+had shown it all along: the tools said Robyn predicts no better than a
+forecast with no media (9.0% average error against 8.7%), and its report said
+nothing.
+
+The report now finds the forecast from the run file or from the `models.json`
+beside it, and says so when there is none. A missing comparison that nobody
+mentions looks the same as one that passed.
+
+My first wording put the benchmark command in the slide's sentence. The test
+that keeps file names off client slides failed on it, and rewording the
+sentence to get past the test would have left a command on a client's page.
+When a rule like that fires, ask who the text is for. The slide now says what
+the missing check means, and the terminal prints the steps. I moved them to
+the PowerPoint's speaker notes too, then took them out: the deck goes to
+clients as a file, and nobody remembers to delete the notes.
+
+Text at the foot of an appendix slide wasn't enough. The result has a column
+in the table, and the channel returns slide repeats the caution.
+
+Loading the forecast also added a sentence to the comparison's summary on the
+dashboard. It had no French, and one untranslated sentence puts the whole
+paragraph in English. Comparing the French pages before and after showed it.
+
 ## A health check that can't be done is "not assessed"
 
 v0.12, from the "missing equals fine" sweep. Seven places turned a

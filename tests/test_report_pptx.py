@@ -51,6 +51,29 @@ def deck(request, tmp_path_factory):
             "html": sections, "model": model}
 
 
+def _analyst_terms_in_notes(prs) -> list[tuple[str, str]]:
+    """The slides' wording rule (test_report.py) on the speaker notes: the deck
+    goes to clients as a file, notes included."""
+    from test_report import ANALYST_TERMS
+    return [(term, sh.text_frame.text) for s in prs.slides if s.has_notes_slide
+            for sh in s.notes_slide.shapes if sh.has_text_frame
+            for term in ANALYST_TERMS if re.search(term, sh.text_frame.text, 0 if term == r"\bESS\b" else re.I)]
+
+
+def test_no_analyst_term_reaches_the_speaker_notes(deck):
+    assert _analyst_terms_in_notes(deck["prs"]) == []
+
+
+@pytest.mark.parametrize("line", ["Run rapid-mmm-benchmark-arima --config my.yaml", "Add it to the run file.",
+                                  "See fit_config.json"])
+def test_the_speaker_notes_check_catches_one(line):
+    prs = Presentation()
+    for text in ("Ask about the spring launch.", line):
+        prs.slides.add_slide(prs.slide_layouts[5]).notes_slide.notes_text_frame.text = text
+    hits = _analyst_terms_in_notes(prs)
+    assert hits and {text for _, text in hits} == {line}
+
+
 def _html_texts(section: str) -> list[str]:
     return [unescape(t) for t in re.findall(r"<text[^>]*>(.*?)</text>", section, re.S)]
 

@@ -16,6 +16,7 @@ from statistics import median
 from .. import grades, i18n, outcomes, regions
 from ..compare import agreement_clause, agreement_tag, named_verdict
 from ..design import DEFAULT_PRE_WEEKS, FPR_RESOLUTION_WINDOWS, MAX_FPR, TARGET_ASSURANCE
+from ..evidence import unbeaten
 from ..grades import (ROUTE_FLIGHTS, ROUTE_RETEST, ROUTE_TEST, ROUTE_VARIATION, client_words, fix_routes,
                       identifiability_reason, one_engine_note)
 from ..i18n import capped, emphasis, formats, join, lower_name, plain, sentence, seq, t
@@ -367,6 +368,13 @@ class Facts:
         if any(m.engine == "robyn" for m in self.models):
             return [t("note.robyn_range")]
         return []
+
+    def no_media_note(self) -> list[str]:
+        """The footnote naming models that don't predict better than a
+        forecast with no media (issue 128); A17 gives the figures."""
+        weak = [ENGINE_LABEL.get(m.engine, m.engine) for m in self.models
+                if unbeaten(self.inp.media_adds.get(m.key) or [])]
+        return [t("note.no_media", names=join(weak), n=len(weak))] if weak else []
 
     def point_only_note(self) -> list[str]:
         """The footnote naming models whose figures have no range, for slides
@@ -1136,7 +1144,7 @@ def returns(f: Facts) -> Slide:
                                         else [[rules.NOT_GRADED, rules.GRADE_NAME[rules.NOT_GRADED]]])},
                  footnotes=[seq(t("returns.footnote"), t("returns.footnote_cut", value=fmt.ratio(xmax, 0),
                                                          names=join(clipped)) if clipped else "")]
-                 + f.robyn_note() + f.point_only_note())
+                 + f.robyn_note() + f.point_only_note() + f.no_media_note())
 
 
 def investment_map(f: Facts) -> Slide:
