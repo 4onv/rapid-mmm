@@ -1605,7 +1605,10 @@ def no_media_steps(f: Facts) -> str | None:
     writes can go to a client, speaker notes included."""
     if f.inp.benchmarks:
         return None
-    steps = ["install rapid-mmm[arima]", f"run {BENCHMARK_COMMAND} with the models' fit config",
+    # Not "install rapid-mmm[arima]": uv keeps only the extras the latest
+    # install names, so that would take hb and PyMC-Marketing away.
+    steps = ["have the [arima] extra, which rapid-mmm[standard] includes (rapid-mmm doctor says whether it's there, "
+             "and how to add it)", f"run {BENCHMARK_COMMAND} with the models' fit config",
              'add "benchmark": "arima" to the run file (the folder\'s path from the run file) and build the report again']
     if not _weeks_left_out(f):
         steps.insert(0, 'refit them with a "holdout" in their fit config, so that the last weeks are left out')

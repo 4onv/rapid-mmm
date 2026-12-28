@@ -25,9 +25,12 @@ evidence conflicts.
 ## No-media benchmark (ARIMA)
 
 ```powershell
-pip install -e ".[arima]"
 rapid-mmm-benchmark-arima --config my_fit_config.json --out exports/arima --currency USD
 ```
+
+It needs the `[arima]` extra, which `rapid-mmm[standard]` includes from
+0.12.4. In any other install, `rapid-mmm doctor` gives the command that adds
+it.
 
 It reads the same fit config as the MMMs (any of the three engines' configs
 works: it uses `csv_path`, `date_column`, `target_column`, `geo_column`,

@@ -64,6 +64,12 @@ have the details. All data in the repo is synthetic.
 
 ### Changed
 
+- **`rapid-mmm[standard]` includes the no-media forecast** (the `[arima]`
+  extra), so comparing models with it needs no further install. It adds
+  43 MB. `rapid-mmm doctor` says what the extra is for, and the steps
+  `rapid-mmm report` prints point to `doctor`: following them with
+  `uv tool install "rapid-mmm[arima]"` would have removed hb and
+  PyMC-Marketing.
 - **A new hb, PyMC-Marketing or Robyn export records FAIL when its R² is
   below 0.** hb and PyMC-Marketing recorded REVIEW. Robyn recorded a pass
   when it had no holdout, whatever its fit was.

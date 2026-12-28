@@ -135,11 +135,12 @@ def _pyproject() -> dict:
     return tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
 
 
-def test_standard_is_the_two_python_engines_and_the_report():
+def test_standard_is_the_two_python_engines_the_forecast_and_the_report():
     """Decision 2026-12-24: hb and PyMC-Marketing, the pair that needs only
-    Python and lets agreement be checked. Meridian has its own setup."""
+    Python and lets agreement be checked. Meridian has its own setup.
+    Decision 2026-12-28: the no-media forecast they are compared with."""
     extras = _pyproject()["project"]["optional-dependencies"]
-    assert extras["standard"] == ["rapid-mmm[diagnose,hb,pymc,report]"]
+    assert extras["standard"] == ["rapid-mmm[arima,diagnose,hb,pymc,report]"]
 
 
 def test_the_pairs_that_clash_are_the_same_for_uv_and_for_the_messages():

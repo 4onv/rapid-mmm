@@ -157,6 +157,22 @@ def test_a_missing_extra_comes_with_its_exact_install_command(capsys, monkeypatc
     assert states["diagnose"] == "ready" and states["report"] == "missing"
 
 
+@pytest.mark.parametrize("installed", [True, False])
+def test_the_no_media_forecast_is_listed_apart_from_the_engines(capsys, monkeypatch, installed):
+    """It has no media effects to agree with, so counting it as a second
+    engine would hide the warning that one engine can't be checked."""
+    fake_extras(monkeypatch, installed=["hb", *(["arima"] if installed else [])])
+    code, out = run(capsys, "doctor")
+    assert code == 0
+    engines, others = out.split("\nOther extras\n")
+    others = others.split("\nModels\n")[0]
+    purpose = "the no-media (ARIMA) forecast that models are compared with [arima]"
+    (line,) = [x for x in others.splitlines() if purpose in x]
+    assert ("ready" in line) == installed and (errors.install_command("arima") in others) == (not installed)
+    assert "[arima]" not in engines
+    assert "Warning: 1 engine is ready." in out
+
+
 def test_an_engine_this_computer_cant_run_says_why_and_what_to_do(capsys, monkeypatch):
     reason = errors.no_avx2("the meridian engine").message
     fake_extras(monkeypatch, installed=["meridian"], unavailable={"meridian": reason})

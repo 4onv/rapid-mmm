@@ -154,8 +154,9 @@ rapid-mmm start
 rapid-mmm connect claude-desktop
 ```
 
-`[standard]` brings hb, PyMC-Marketing, the data check, the grades and the
-client report. `doctor` says what is installed and what this computer
+`[standard]` brings hb, PyMC-Marketing, the
+[no-media forecast](docs/evidence.md#no-media-benchmark-arima) to compare
+them with, the data check, the grades and the client report. `doctor` says what is installed and what this computer
 can't run, `start` shows the bundled sample, and `connect` adds the server
 to Claude Desktop after showing you the change. Python 3.13 is the newest
 version on which every engine's extra installs.

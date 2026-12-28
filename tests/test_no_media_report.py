@@ -177,7 +177,9 @@ def test_the_steps_are_printed_and_in_no_file_a_client_gets(run, capsys, lang, h
     assert wrappers.main_report([str(path), "--out", str(out), "--formats", "html,pptx", "--lang", lang]) == 0
     (printed,) = [x for x in capsys.readouterr().out.splitlines() if "no media" in x]
     assert printed.startswith("Note: the models weren't compared")
-    assert f" {COMMAND} " in printed and '"benchmark": "arima"' in printed and "rapid-mmm[arima]" in printed
+    assert f" {COMMAND} " in printed and '"benchmark": "arima"' in printed
+    # Installing rapid-mmm[arima] by name would replace [standard] in a uv tool.
+    assert "the [arima] extra, which rapid-mmm[standard] includes" in printed and "rapid-mmm[arima]" not in printed
     assert ('1. refit them with a "holdout"' in printed) == (not held_out)
     assert "benchmark" not in (out / "report.html").read_text(encoding="utf-8")
     deck = pptx.Presentation(str(out / "report.pptx"))

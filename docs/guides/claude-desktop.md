@@ -32,7 +32,7 @@ python3.13 -m venv .venv
 .venv/bin/python -m pip install "rapid-mmm[diagnose]"
 ```
 
-`[diagnose]` adds what the evidence grades and the data check need (numpy and pandas). To fit your own models as well, install `"rapid-mmm[standard]"` instead, which adds hb, PyMC-Marketing and the client report.
+`[diagnose]` adds what the evidence grades and the data check need (numpy and pandas). To fit your own models as well, install `"rapid-mmm[standard]"` instead, which adds hb, PyMC-Marketing, the no-media forecast to compare them with, and the client report.
 
 Check that it works:
 

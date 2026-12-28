@@ -125,7 +125,7 @@ EXTRA_PURPOSE = {
     "pymc": "fitting with PyMC-Marketing",
     "meridian": "fitting with Google Meridian",
     "robyn": "fitting with Robyn",
-    "arima": "the ARIMA benchmark",
+    "arima": "the no-media (ARIMA) forecast that models are compared with",
     "pyfixest": "the difference-in-differences readout",
     "causalpy": "the synthetic-control readout",
 }
