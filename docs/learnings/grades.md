@@ -531,6 +531,20 @@ changed for the new rule. No threshold, seed or criterion changed:
 code against new: only `data/pymc_sample` changes, PASS to REVIEW, with
 reasons naming the missing ESS and the missing draw count.
 
+**2026-12-27, v0.12.4: goodness of fit was missed.**
+([issue 121](https://github.com/dataloton/rapid-mmm/issues/121).) The sweep
+covered the sampler checks. Goodness of fit still passed on a one-week
+holdout, which has no R² ("Holdout fit metrics incomplete."), and wasn't
+listed when an export had no fit figures. I put both cases into copies of
+business F's exports: the dashboard called both models healthy. The
+report's model health slide did too, except where the export was already
+marked as needing review, as PyMC-Marketing's is when its fit figures fail.
+`missing_fit` now gives the "not assessed" check, and `with_fit_check`
+applies it as an export loads, so older ones are covered. Robyn's exporter had a third form: with a
+one-week test it said there was no holdout at all.
+
+Tests: `tests/test_missing_fit.py`.
+
 ## A blocking data finding caps every grade
 
 v0.12, from the messy-data runs. When `diagnose_data` finds a blocking

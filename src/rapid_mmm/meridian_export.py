@@ -38,7 +38,7 @@ from . import missing_weeks, regions
 from .calibrate import pull_for_fit, refuse_registered_rows, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserValueError, require_extra, user_message
-from .health_rules import apply_standard, posterior_sampler_numbers
+from .health_rules import apply_standard, posterior_sampler_numbers, with_fit_check
 from .history import record_run
 from .textfiles import write_text
 from .export_common import (  # noqa: F401  (re-exported for existing imports)
@@ -841,12 +841,18 @@ def extract_health(mmm, seed: int = 0, out_dir: str | Path | None = None) -> dic
         health["notes"] = notes
     # Meridian's ModelReviewer passes R-hat up to its own limit (it said PASS
     # at 1.057): the status follows the shared standard instead.
-    return regrade_masked(apply_standard(health))
+    return judged(health)
 
 
 MASKED_FIT_NOTE = ("Fit metrics cover the fitted region-weeks only (Meridian's Train split): "
                    "the masked weeks (exclude_geo_weeks) went through Meridian's holdout but "
                    "are anomalies, not a test set, so they are scored nowhere.")
+
+
+def judged(health: dict) -> dict:
+    """A Meridian health block on the shared rules: the convergence standard,
+    masked weeks, and missing fit figures."""
+    return with_fit_check(regrade_masked(apply_standard(health)))
 
 
 def regrade_masked(health: dict) -> dict:

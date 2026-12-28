@@ -1597,6 +1597,12 @@ the slide order follow [design/report_reference.html](design/report_reference.ht
 - **Rejected:** a warning in place of a refusal (the total is wrong whatever the reader does next); telling people to add the weeks before a launch with zero sales (the model credits the launch to the spend that started with it, and the data check refuses a week with no sales); running the whole data check before every fit (it blocks on more than this, and `data_readiness: strict` already does it for those who want it).
 - **Where:** `rapid_mmm.missing_weeks`; tests `tests/test_missing_weeks.py`; [the learning](learnings/engines.md#a-missing-row-was-added-up-as-nothing).
 
+### Missing fit figures are "not assessed" (2026-12-27)
+- **Found:** goodness of fit passed when R² or MAPE was missing, and wasn't listed at all when an export had no fit figures, so the dashboard said "Healthy" ([issue 121](https://github.com/dataloton/rapid-mmm/issues/121)). R-hat, divergences and effective sample size have read "not assessed" at REVIEW since 0.12.
+- **Decision:** goodness of fit does the same, in every engine, when the export is written and again when it is loaded, so exports already made are covered. A check that already found a problem keeps its own words, but the model no longer passes overall: Meridian's review passes a model with checks at REVIEW. It changes no grade: the predictive check already caps a model it can't judge.
+- **Rejected:** judging a one-week holdout on its MAPE alone (one week says little about the next); falling back to the in-sample fit (it would look like a passed holdout).
+- **Where:** `health_rules.missing_fit`, `health_rules.with_fit_check`; tests `tests/test_missing_fit.py`; [the learning](learnings/grades.md#a-health-check-that-cant-be-done-is-not-assessed).
+
 ### Planned for 0.12.3 (2026-12-24, changed 2026-12-25)
 Cut on 2026-12-25 to three pull requests, in the order below, to ship by 2027-01-01. The last two stop false claims to clients, which wait only for a release that ships within 7 days ([How releases work](#how-releases-work)), and the release couldn't do that with the wizard in it. The wizard and the two slide bugs moved to [0.12.4](#planned-for-0124-2026-12-25). If 0.12.3 can't ship by then, the two fixes go out alone as a `.postN` of 0.12.2.
 
@@ -1692,11 +1698,11 @@ Also from the 0.12.1 plan, with no release set:
 - **The official Python MCP client against `rapid-mmm-server.exe` on Windows:** the tests start the server through Python, not through the installed program.
 - **`scripts/grade_businesses.py` on business C:** regenerating its grades would rewrite its export paths. Write them the way `grade_models` does.
 - **What is left of the December 2026 audit of the exporters and the report.** Compared with the code on 2026-12-27; each one gets an issue once a run shows it.
-  - *Shown by a run:* a Robyn fit adds up too few regions when region-weeks are missing, and accepts weeks missing everywhere ([issue 120](https://github.com/dataloton/rapid-mmm/issues/120), fixed for 0.12.4); a health check with no fit figures, or incomplete ones, isn't marked as not assessed ([issue 121](https://github.com/dataloton/rapid-mmm/issues/121)).
+  - *Shown by a run:* a Robyn fit adds up too few regions when region-weeks are missing, and accepts weeks missing everywhere ([issue 120](https://github.com/dataloton/rapid-mmm/issues/120), fixed for 0.12.4); a health check with no fit figures, or incomplete ones, isn't marked as not assessed ([issue 121](https://github.com/dataloton/rapid-mmm/issues/121), fixed for 0.12.4).
   - *Read in the code, not run:*
     - hb: a holdout whose dates are outside the data holds nothing out; a re-export keeps the old data fingerprint; the curve-shape check passes when the export has no half-saturation draws.
     - PyMC-Marketing: nobody checks whether the fit that scores the holdout converged; a fit calibrated only on return-on-spend tests lists no calibrated channels; such tests in a model the user saved aren't read.
-    - Robyn: goodness of fit passes without a holdout, whatever the R²; a one-week test half reads as no holdout; the carryover comes from the last model file by name, not the selected model.
+    - Robyn: goodness of fit passes without a holdout, whatever the R²; a one-week test half reads as no holdout (fixed for 0.12.4 with issue 121); the carryover comes from the last model file by name, not the selected model.
     - Meridian: a re-export with no earlier fingerprint takes the config's file as the fitted data.
     - Report: no warning about spend beyond what was seen when no model records its range; media columns missing from the run file are left out without a word.
   - *Not compared yet:* whether lift, synergy and return-on-spend tests inside the holdout are flagged, whether a converted-prior Meridian fit keeps its calibration in a new folder, whether the other engines' re-exports check that the data are the same, and the audit's points on the server, test design and data checks.

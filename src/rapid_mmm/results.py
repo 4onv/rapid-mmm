@@ -44,7 +44,7 @@ from typing import Mapping
 from . import missing_weeks, regions
 from .errors import InternalError, UserFileNotFoundError, UserKeyError, UserValueError
 from .health_rules import STANDARD as CONVERGENCE_STANDARD
-from .health_rules import sampler_checks
+from .health_rules import sampler_checks, with_fit_check
 
 # holdout_predictions.csv's interval columns (export_common.INTERVAL_COLUMNS).
 HOLDOUT_BAND = ("lower_90", "upper_90")
@@ -501,7 +501,7 @@ class MMMResults:
             spend_range=info.get("spend_range") or {},
             period_weeks=info.get("period_weeks"),
             carryover=info.get("carryover") or {},
-            health=missing_weeks.with_check(info, regions.with_check(info)),
+            health=with_fit_check(missing_weeks.with_check(info, regions.with_check(info))),
             calibration_recorded="calibration" in info,
             calibration_kind=(info.get("calibration") or {}).get("kind", "roi_prior"),
             calibration_experiments=info.get("calibration_experiments") or {},
@@ -1000,7 +1000,7 @@ class MMMResults:
         own: dict[str, list[tuple[bool, str]]] = {}  # check -> [(is_fatal, msg)]
         rhat = h.get("max_r_hat")
 
-        fit = h.get("fit", {})
+        fit = h.get("fit") or {}
         level = "national" if "national" in fit else next(iter(fit), None)
         test = (fit.get(level) or {}).get("test") if level else None
         if h.get("masked_geo_weeks") and not h.get("holdout_window"):

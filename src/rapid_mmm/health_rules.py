@@ -22,6 +22,8 @@ when called (exporters only).
 
 from __future__ import annotations
 
+import math
+
 RHAT_PASS = 1.01
 RHAT_REVIEW = 1.05
 DIVERGENCE_REVIEW = 0.01      # share of draws; 0 passes
@@ -231,20 +233,75 @@ def sampler_checks(h: dict) -> list[dict]:
 HOLDOUT_MAPE_REVIEW = 0.20
 
 
+GOODNESS = "Goodness of fit"
+
+
+def _judged_fit(h: dict) -> tuple[dict, str]:
+    """The figures goodness of fit is judged on, and what they cover: the
+    holdout when there is one, even if it has no figures, else in-sample.
+    Masked region-weeks go through Meridian's holdout but aren't one: the
+    model is judged on the weeks it was fitted on."""
+    fit = h.get("fit") or {}
+    by = fit.get("national") or next((v for v in fit.values() if v), None) or {}
+    if h.get("masked_geo_weeks") and not h.get("holdout_window"):
+        return by.get("train") or by.get("all") or {}, "In-sample"
+    if by and (by.get("test") or h.get("holdout_window")):
+        return by.get("test") or {}, "Holdout"
+    return by.get("all") or by.get("train") or {}, "In-sample"
+
+
+def missing_fit(h: dict) -> dict | None:
+    """The "not assessed" check for a model whose fit figures are missing, or
+    None when it has both R² and MAPE. R² is missing for a one-week holdout,
+    since one week has no variation to explain."""
+    stats, label = _judged_fit(h)
+    gone = [name for key, name in (("r_squared", "R²"), ("mape", "MAPE"))
+            if stats.get(key) is None or not math.isfinite(stats[key])]
+    if not gone:
+        return None
+    if label == "Holdout":
+        return not_assessed_check(GOODNESS, f"the holdout has no {' or '.join(gone)}")
+    if len(gone) == 2:
+        return not_assessed_check(GOODNESS, "the export records no fit figures")
+    return not_assessed_check(GOODNESS, f"the export records no {gone[0]}")
+
+
+def with_fit_check(health: dict) -> dict:
+    """An export's health block, held at REVIEW when its fit figures are
+    missing: exports made before 0.12.4 passed the check or left it
+    out. A check that already found a problem keeps its words, but
+    can't sit under a pass: Meridian's review passes a model with checks at
+    REVIEW. A block with nothing to judge stays (its health is unknown)."""
+    checks = health.get("checks") or []
+    if not (health.get("status") or checks or sampled(health)):
+        return health
+    gap = missing_fit(health)
+    was = next((c for c in checks if c.get("name") == GOODNESS), None)
+    if gap is None:
+        return health
+    out = dict(health)
+    if was is None or str(was.get("status")).upper() == "PASS":
+        out["checks"] = [c for c in checks if c.get("name") != GOODNESS] + [gap]
+    if (health.get("status") or "").upper() == "PASS":
+        out |= {"status": "REVIEW", "summary": f"Passed with reviews: {gap['message']}"}
+    return out
+
+
 def fit_checks(h: dict) -> list[dict]:
     """The sampler checks plus goodness of fit (holdout when there is one,
-    else in-sample), as hb and PyMC-Marketing exports carry them."""
+    else in-sample), as hb and PyMC-Marketing exports carry them. Missing
+    figures are "not assessed", as for the sampler checks."""
     checks = sampler_checks(h)
-    fit = h.get("fit", {}).get("national", {})
-    test, label = (fit.get("test"), "Holdout") if fit.get("test") else (fit.get("all"), "In-sample")
-    if test:
-        r2, mape = test.get("r_squared"), test.get("mape")
-        bad = (r2 is not None and r2 < 0) or (mape is not None and mape > HOLDOUT_MAPE_REVIEW)
-        checks.append({"name": "Goodness of fit", "status": "REVIEW" if bad else "PASS",
-                       "channels": [],
-                       "message": f"{label} R² {r2:.2f}, MAPE {mape:.1%}." if r2 is not None
-                       and mape is not None else f"{label} fit metrics incomplete."})
-    return checks
+    stats, label = _judged_fit(h)
+    r2, mape = stats.get("r_squared"), stats.get("mape")
+    if (r2 is not None and r2 < 0) or (mape is not None and mape > HOLDOUT_MAPE_REVIEW):
+        status = "REVIEW"
+    elif gap := missing_fit(h):
+        return checks + [gap]
+    else:
+        status = "PASS"
+    said = ", ".join(([f"R² {r2:.2f}"] if r2 is not None else []) + ([f"MAPE {mape:.1%}"] if mape is not None else []))
+    return checks + [{"name": GOODNESS, "status": status, "channels": [], "message": f"{label} {said}."}]
 
 
 ORDER = {"PASS": 0, "REVIEW": 1, "FAIL": 2}

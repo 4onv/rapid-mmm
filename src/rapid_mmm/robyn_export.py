@@ -595,11 +595,14 @@ def extract_health(raw: dict, holdout: dict | None, engine: str) -> dict:
                f"Robyn's search used the first {val_end - train_end} held-out weeks "
                "(validation), so only the last "
                f"{len(y) - val_end} are reported. " + holdout_leak(raw))
+    elif test:          # a one-week test has no R²
+        st = None
     else:
         st = "PASS"
         msg = (f"In-sample R² {fit['all']['r_squared']:.2f}; no holdout window, so fit "
                "on unseen weeks isn't checked.")
-    checks.append({"name": "Goodness of fit", "status": st, "message": msg})
+    checks.append({"name": "Goodness of fit", "status": st, "message": msg} if st else
+                  not_assessed_check("Goodness of fit", "the holdout has no R²"))
     rssd = m.get("decomp.rssd")
     if rssd is not None:
         checks.append({

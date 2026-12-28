@@ -1,6 +1,6 @@
 # Review checklist: Français (`fr`)
 
-Written by `scripts/translations.py`; don't edit it here. 0 of 1854 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
+Written by `scripts/translations.py`; don't edit it here. 0 of 1862 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
 
 ## How to review
 
@@ -1604,9 +1604,17 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1854 texts are re
 | draft | `tool.no.divergences` | `` the export records no divergence count ``<br>a reason, after a colon | `` l'export ne contient pas le nombre de divergences `` |
 | draft | `tool.no.draws` | `` the export records divergences but not the number of draws ``<br>a reason, after a colon | `` l'export contient les divergences, mais pas le nombre de tirages `` |
 | draft | `tool.no.ess` | `` the export records no bulk effective sample size ``<br>a reason, after a colon | `` l'export ne contient pas la taille effective d'échantillon (bulk) `` |
+| draft | `tool.no.fit` | `` the export records no fit figures ``<br>a reason, after a colon | `` l'export ne contient aucune mesure d'ajustement `` |
+| draft | `tool.no.holdout_figure` | `` the holdout has no {value} ``<br>a reason, after a colon | `` la période de test n'a pas de {value} `` |
+| draft | `tool.no.holdout_both` | `` the holdout has no R² or MAPE ``<br>a reason, after a colon | `` la période de test n'a ni R² ni MAPE `` |
+| draft | `tool.no.fit_figure` | `` the export records no {value} ``<br>a reason, after a colon | `` l'export ne contient pas de {value} `` |
 | draft | `tool.no.robyn_message` | `` the export has no convergence message saying converged or NOT converged ``<br>a reason, after a colon | `` l'export n'a aucun message de convergence indiquant si le modèle a convergé ou non `` |
 | draft | `tool.fit_holdout` | `` Holdout R² {r2}, MAPE {mape}. `` | `` Hors échantillon : R² {r2}, MAPE {mape}. `` |
 | draft | `tool.fit_in_sample` | `` In-sample R² {r2}, MAPE {mape}. `` | `` Dans l'échantillon : R² {r2}, MAPE {mape}. `` |
+| draft | `tool.fit_holdout_mape` | `` Holdout MAPE {mape}. `` | `` Hors échantillon : MAPE {mape}. `` |
+| draft | `tool.fit_holdout_r2` | `` Holdout R² {r2}. `` | `` Hors échantillon : R² {r2}. `` |
+| draft | `tool.fit_in_sample_mape` | `` In-sample MAPE {mape}. `` | `` Dans l'échantillon : MAPE {mape}. `` |
+| draft | `tool.fit_in_sample_r2` | `` In-sample R² {r2}. `` | `` Dans l'échantillon : R² {r2}. `` |
 | draft | `tool.standard` | `` R-hat <= {ok} pass, <= {review} review, above fail; divergences none pass, <= {share} of draws review, above fail; minimum bulk ESS >= {ess} pass, >= {low} review, below fail. `` | `` R-hat <= {ok} accepté, <= {review} à revoir, au-dessus échec ; aucune divergence accepté, <= {share} des tirages à revoir, au-dessus échec ; ESS bulk minimal >= {ess} accepté, >= {low} à revoir, en dessous échec. `` |
 | draft | `tool.verdict.healthy` | `` The model passed all of its exported quality checks. `` | `` Le modèle a passé tous les contrôles de qualité exportés. `` |
 | draft | `tool.verdict.caution` | `` The model passed the critical checks, but some results need a closer look before you act on them. `` | `` Le modèle a passé les contrôles critiques, mais certains résultats demandent un examen plus attentif avant d'agir. `` |
