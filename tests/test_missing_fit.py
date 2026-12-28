@@ -83,6 +83,9 @@ def test_a_large_error_is_still_named_when_r_squared_is_missing():
 
 
 SAMPLER = {"max_r_hat": 1.0, "divergences": 0, "draws": 4000, "min_ess_bulk": 900}
+# The engine's own review, which a complete export has (0.12.4): without it
+# every case below would need review for that alone, whatever its fit says.
+OWN = {"status": "PASS", "checks": [{"name": "Baseline", "status": "PASS", "message": "fine", "channels": []}]}
 GOOD, NONE = {"r_squared": 0.9, "mape": 0.02}, {"r_squared": None, "mape": None}
 
 
@@ -108,8 +111,8 @@ def test_unknown_health_stays_unknown(tmp_path):
     {"status": "PASS", "checks": [{"name": hr.GOODNESS, "status": "pass", "message": "x"}]},
 ])
 def test_other_ways_to_lack_figures_are_not_healthy(tmp_path, extra):
-    assert verdict(tmp_path, {**SAMPLER, **extra}) == "Usable with caution"
-    assert verdict(tmp_path, {**SAMPLER, "status": "PASS", "fit": {"national": {"all": GOOD}}}) == "Healthy"
+    assert verdict(tmp_path, {**SAMPLER, **OWN, **extra}) == "Usable with caution"
+    assert verdict(tmp_path, {**SAMPLER, **OWN, "fit": {"national": {"all": GOOD}}}) == "Healthy"
 
 
 def test_masked_weeks_are_not_read_as_a_holdout():

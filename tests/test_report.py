@@ -30,7 +30,9 @@ for _mod in ("reportlab", "pypdf", "fontTools", "pandas"):
     else:
         pytest.importorskip(_mod)
 
+from rapid_mmm import __version__  # noqa: E402
 from rapid_mmm.errors import UserValueError  # noqa: E402
+from rapid_mmm.health_rules import docs_url  # noqa: E402
 from rapid_mmm.report import build_report, render  # noqa: E402
 from rapid_mmm.report import data as rdata  # noqa: E402
 from rapid_mmm.report import fmt, rules  # noqa: E402
@@ -447,6 +449,8 @@ def analyst_terms_on(rep) -> list[tuple[str, str, str]]:
     hits = []
     for s in rep.slides:
         for t in texts(s):
+            if t == docs_url():     # A17's link to the verdicts' definition (0.12.4): an address, not text
+                continue
             for term in ANALYST_TERMS:
                 if term == "R-hat" and s.kicker in MAY_NAME_RHAT:
                     continue
@@ -832,11 +836,13 @@ def test_a_test_whose_range_includes_zero_never_confirms_the_direction():
 
 @pytest.mark.parametrize("name", list(RUNS))
 def test_slide_model_snapshot(reports, name):
-    got = json.loads(reports[name].to_json())
+    # A17 names the version that built the report (0.12.4); the record doesn't.
+    text = reports[name].to_json().replace(__version__, "<version>")
+    got = json.loads(text)
     path = SNAP / f"{name}.json"
     if os.environ.get("UPDATE_REPORT_SNAPSHOTS") == "1":
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(reports[name].to_json(), encoding="utf-8", newline="\n")
+        path.write_text(text, encoding="utf-8", newline="\n")
     want = json.loads(path.read_text(encoding="utf-8"))
     diff = _close(got, want)
     assert not diff, diff[:10]

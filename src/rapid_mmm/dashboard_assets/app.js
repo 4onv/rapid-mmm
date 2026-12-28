@@ -1410,7 +1410,10 @@
   function renderHealth(panel) {
     append(panel, [
       h("h2", { text: tabTitle("health") }),
-      h("p", { class: "lede", text: T("page.health.lede") }),
+      h("p", { class: "lede" }, T("page.health.lede"), L.format.between_sentences,
+        // The definition as of the version that built the page, never main.
+        h("a", { href: DATA.health_docs.href, rel: "noopener", text: T("page.health.docs", { version: DATA.health_docs.version }) }),
+        L.format.stop),
       h("div", { class: "stack" }, MODELS.map(function (m) {
         var hh = PM[m].health, fitRows = [];
         Object.keys(hh.fit || {}).forEach(function (level) {

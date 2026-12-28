@@ -470,6 +470,40 @@ pattern: a claim made on less than it says.
   earlier run and sample A snapshots change only in Robyn's notes and
   R-hat cell; D and E don't change.
 
+## Two readers of one status drift apart
+
+v0.12.4, [issue 126](https://github.com/dataloton/rapid-mmm/issues/126). The
+report read a model's status from `apply_standard`, which covers the sampler
+figures. The dashboard and the tools worked theirs out in `model_health`,
+which also looks at the fit figures and the checks. Each rule added to one
+had to be remembered in the other, and some weren't.
+
+`health_rules.judged` now gives the status and a check for each reason, and
+the report, the dashboard, the grades and the tools read only that. The test
+takes business F's four exports, makes each clean, and spoils one signal at
+a time. Every signal must give the same verdict in all of them, and must be
+listed with a reason.
+
+Three gaps came out of listing the signals, not out of any report: an
+in-sample R² below 0 passed when a fit had no holdout, an export with no
+checks or no status could pass, and Robyn's exporter passed any in-sample
+fit. The committed exports show none of these, so comparing them before and
+after proves only that nothing else moved.
+
+The review of the change found two more. A block that had lost every sampler
+figure didn't say which engine made it, so nothing was missed; `judged` now
+gets the engine's name. And the test read the verdict from everything except
+the report's own loader, which was the lenient side of the fault.
+
+The summary sentence is a claim too. Business E's failed Meridian fit still
+quoted "Passed: No major quality issues were identified." in its grades. A
+failed model now keeps the engine's text only when it says the model failed,
+and any failing check it leaves out is added. Looking for the word "passed"
+wasn't enough: "Model looks good." got through.
+
+An undefined R-hat or effective sample size (NaN) fails, as an undefined
+R-hat always has. A missing one is "not assessed".
+
 ## A health check that can't be done is "not assessed"
 
 v0.12, from the "missing equals fine" sweep. Seven places turned a

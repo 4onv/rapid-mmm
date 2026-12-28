@@ -416,7 +416,7 @@ FIELDS: dict[str, dict[str, str]] = {
         "verdict": "The model's health: Healthy, Usable with caution, Not reliable or Unknown.",
         "explanation": "The verdict explained in one or two sentences.",
         "warnings": "Problems found, in words.",
-        "status": "The checks' combined status: PASS, REVIEW or FAIL.",
+        "status": "The verdict as a status, from the figures, the checks and the overall status: PASS, REVIEW or FAIL.",
         "status_summary": "The status in words.",
         "health_score": "A score from the engine, when it gives one (null otherwise).",
         "max_r_hat": "The largest R-hat across the model's parameters (1 is perfect mixing).",

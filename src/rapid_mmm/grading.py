@@ -38,9 +38,10 @@ def _comp(level, reason: str, **value) -> dict:
 
 
 def raw_health(results) -> dict:
-    """Health on the repo's one convergence standard (an export's own
-    ``status`` is not used: Meridian's says PASS above R-hat 1.01)."""
-    h = results.health or {}
+    """A model's health as the grades use it. ``status`` is the sampler's
+    alone, for the convergence part of a grade; ``failed`` and ``unknown``
+    come from the one verdict, and ``summary`` says why."""
+    h = results.judged_health()
     # A model fitted on the wrong regions fails however well it sampled.
     checks = sampler_checks(h) + [c for c in h.get("checks") or [] if c.get("name") == regions.CHECK]
     status = max((c["status"] for c in checks), key=_ORDER.get) if checks else None

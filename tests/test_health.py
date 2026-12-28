@@ -29,7 +29,12 @@ def _load_with(tmp_path, **info_updates) -> MMMResults:
     return MMMResults.load(tmp_path)
 
 
-def _health(status="PASS", rhat=1.01, test=None, checks=(), channel_warnings=None):
+# The engine's own check that a complete export has (0.12.4): with none
+# listed, its review is "not assessed" and holds the model at REVIEW.
+OWN_CHECK = {"name": "Baseline", "status": "PASS", "message": "fine", "channels": []}
+
+
+def _health(status="PASS", rhat=1.01, test=None, checks=(OWN_CHECK,), channel_warnings=None):
     fit = {"national": {"all": {"r_squared": 0.9, "mape": 0.05, "wmape": 0.05}}}
     if test:
         fit["national"]["test"] = test

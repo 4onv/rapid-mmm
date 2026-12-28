@@ -1,6 +1,6 @@
 # Review checklist: Français (`fr`)
 
-Written by `scripts/translations.py`; don't edit it here. 0 of 1862 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
+Written by `scripts/translations.py`; don't edit it here. 0 of 1875 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
 
 ## How to review
 
@@ -786,6 +786,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1862 texts are re
 | draft | `check.convergence_undefined_r_hat` | `` Convergence (undefined R-hat) `` | `` Convergence (R-hat indéfini) `` |
 | draft | `check.divergences` | `` Divergences `` | `` Divergences `` |
 | draft | `check.effective_sample_size` | `` Effective sample size `` | `` Taille effective d'échantillon `` |
+| draft | `check.engine_review` | `` Engine review `` | `` Examen du moteur `` |
 | draft | `check.regions` | `` Regions `` | `` Régions `` |
 | draft | `check.weeks_per_region` | `` Weeks per region `` | `` Semaines par région `` |
 | draft | `check.weeks_in_the_data` | `` Weeks in the data `` | `` Semaines dans les données `` |
@@ -1134,6 +1135,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1862 texts are re
 | draft | `a16.footnote` | `` Weeks on air and variation from the grades' check that the data can separate each channel (within-region coefficient of variation); spend levels from the hierarchical engine's curve-shape check. Checks run before any model is fitted, so the grades can't be tuned after the fact. `` | `` Semaines de diffusion et variation : contrôle des niveaux de preuve vérifiant que les données permettent d'isoler chaque canal (coefficient de variation au sein des régions) ; niveaux de dépenses : contrôle de forme des courbes du moteur hiérarchique. Les contrôles sont faits avant tout ajustement de modèle : les niveaux ne peuvent donc pas être réglés après coup. `` |
 | draft | `a17.kicker` | `` A17 · MODEL HEALTH `` | `` A17 · FIABILITÉ DES MODÈLES `` |
 | draft | `a17.not_applicable` | `` not applicable `` | `` sans objet `` |
+| draft | `a17.not_recorded` | `` not recorded `` | `` non enregistré `` |
 | draft | `a17.undefined` | `` undefined `` | `` indéfini `` |
 | draft | `a17.model` | `` Model `` | `` Modèle `` |
 | draft | `a17.status` | `` Status `` | `` Statut `` |
@@ -1157,6 +1159,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1862 texts are re
 | draft | `a17.footnote` | `` Standard: R-hat ≤ {pass} passes, ≤ {review} needs review, above fails, and undefined R-hat fails the convergence check; divergences in under 1% of the model's samples. A model that fails is never shown as a number, because a number on a page gets quoted. `` | `` Norme : R-hat ≤ {pass} accepté, ≤ {review} à revoir, au-dessus échec ; un R-hat indéfini échoue au contrôle de convergence ; divergences dans moins de 1 % des échantillons du modèle. Un modèle qui échoue n'est jamais présenté sous forme de chiffre, car un chiffre publié finit par être cité. `` |
 | draft | `a17.regions` | `` Regions: the model is missing a region that is in its data. Before version 0.12.3, a region coded NA was read as a blank cell. Its totals and returns are wrong until it is refitted with 0.12.3 or later. `` | `` Régions : il manque au modèle une région présente dans ses données. Avant la version 0.12.3, une région codée NA était lue comme une cellule vide. Ses totaux et ses rendements restent faux tant qu'il n'est pas réajusté avec la version 0.12.3 ou une version ultérieure. `` |
 | draft | `a17.weeks` | `` Missing weeks: {models} {n, plural, one {was} other {were}} fitted on data with rows missing for some weeks, so totals and returns may be wrong until the data are corrected and the {n, plural, one {model is} other {models are}} fitted again. `` | `` Semaines manquantes : {models} {n, plural, one {a été ajusté} other {ont été ajustés}} sur des données où il manque des lignes pour certaines semaines ; les totaux et les rendements peuvent donc être faux tant que les données ne sont pas corrigées et {n, plural, one {le modèle réajusté} other {les modèles réajustés}}. `` |
+| draft | `a17.definition` | `` What each verdict means, in version {version}. ``<br>a link to the page that defines them | `` Ce que signifie chaque verdict, dans la version {version} (page en anglais). `` |
 | draft | `a17.robyn` | `` Robyn doesn't sample, so R-hat doesn't apply to it. `` | `` Robyn ne procède pas par échantillonnage : le R-hat ne s'applique donc pas. `` |
 | draft | `a18.kicker` | `` A18 · DATA `` | `` A18 · DONNÉES `` |
 | draft | `a18.window` | `` {name} test window `` | `` période du test {name} `` |
@@ -1575,6 +1578,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1862 texts are re
 | draft | `page.mta.tip` | `` MTA is {ratio}× its ROI `` | `` la MTA vaut {ratio}× son ROI `` |
 | draft | `page.mta.same` | `` 1× = MTA and MMM agree `` | `` 1× = MTA et MMM concordent `` |
 | draft | `page.health.lede` | `` Exported fit diagnostics, turned into a verdict. Check these before acting on any number. `` | `` Les diagnostics d'ajustement exportés, traduits en verdict. À vérifier avant d'agir sur un chiffre. `` |
+| draft | `page.health.docs` | `` What each verdict means, in version {version} ``<br>a link to the page that defines them; a full stop follows | `` Ce que signifie chaque verdict, dans la version {version} (page en anglais) `` |
 | draft | `page.health.warnings` | `` Warnings `` | `` Avertissements `` |
 | draft | `page.health.rhat` | `` Max R-hat `` | `` R-hat max. `` |
 | draft | `page.health.standard` | `` Shared standard `` | `` Norme commune `` |
@@ -1615,6 +1619,15 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1862 texts are re
 | draft | `tool.fit_holdout_r2` | `` Holdout R² {r2}. `` | `` Hors échantillon : R² {r2}. `` |
 | draft | `tool.fit_in_sample_mape` | `` In-sample MAPE {mape}. `` | `` Dans l'échantillon : MAPE {mape}. `` |
 | draft | `tool.fit_in_sample_r2` | `` In-sample R² {r2}. `` | `` Dans l'échantillon : R² {r2}. `` |
+| draft | `tool.fit_r2_held` | `` Holdout R² is {r2}: the model predicts held-out weeks worse than their average. `` | `` Le R² hors échantillon est de {r2} : le modèle prédit les semaines mises de côté moins bien que leur moyenne. `` |
+| draft | `tool.fit_r2_fitted` | `` In-sample R² is {r2}: the model predicts the weeks it was fitted on worse than their average. `` | `` Le R² dans l'échantillon est de {r2} : le modèle prédit les semaines sur lesquelles il a été ajusté moins bien que leur moyenne. `` |
+| draft | `tool.fit_mape_held` | `` Holdout error is high: MAPE {mape} on weeks the model didn't see (above {limit}). `` | `` L'erreur hors échantillon est élevée : MAPE de {mape} sur des semaines que le modèle n'a pas vues (au-dessus de {limit}). `` |
+| draft | `tool.fit_mape_fitted` | `` In-sample error is high: MAPE {mape} on weeks the model was fitted on (above {limit}). `` | `` L'erreur dans l'échantillon est élevée : MAPE de {mape} sur des semaines sur lesquelles le modèle a été ajusté (au-dessus de {limit}). `` |
+| draft | `tool.engine_review` | `` The engine's own review of the whole model says REVIEW. `` | `` L'examen de l'ensemble du modèle par le moteur lui-même indique : à revoir. `` |
+| draft | `tool.engine_fail` | `` The engine's own review of the whole model says FAIL. `` | `` L'examen de l'ensemble du modèle par le moteur lui-même indique : échec. `` |
+| draft | `tool.no.engine_status` | `` the export records no status of the engine's own ``<br>a reason, after a colon | `` l'export ne contient pas le statut donné par le moteur lui-même `` |
+| draft | `tool.no.engine_checks` | `` the export lists no checks of the engine's own ``<br>a reason, after a colon | `` l'export ne liste aucun contrôle du moteur lui-même `` |
+| draft | `tool.no.robyn_convergence` | `` the export doesn't say whether Robyn's search converged ``<br>a reason, after a colon | `` l'export ne dit pas si la recherche de Robyn a convergé `` |
 | draft | `tool.standard` | `` R-hat <= {ok} pass, <= {review} review, above fail; divergences none pass, <= {share} of draws review, above fail; minimum bulk ESS >= {ess} pass, >= {low} review, below fail. `` | `` R-hat <= {ok} accepté, <= {review} à revoir, au-dessus échec ; aucune divergence accepté, <= {share} des tirages à revoir, au-dessus échec ; ESS bulk minimal >= {ess} accepté, >= {low} à revoir, en dessous échec. `` |
 | draft | `tool.verdict.healthy` | `` The model passed all of its exported quality checks. `` | `` Le modèle a passé tous les contrôles de qualité exportés. `` |
 | draft | `tool.verdict.caution` | `` The model passed the critical checks, but some results need a closer look before you act on them. `` | `` Le modèle a passé les contrôles critiques, mais certains résultats demandent un examen plus attentif avant d'agir. `` |

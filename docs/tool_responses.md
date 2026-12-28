@@ -227,7 +227,7 @@ Answer: an object ([schema](schemas/get_model_health.json)). Seen in: `get_model
 | `verdict` | string | yes | The model's health: Healthy, Usable with caution, Not reliable or Unknown. |
 | `explanation` | string | yes | The verdict explained in one or two sentences. |
 | `warnings` | array | yes | Problems found, in words. |
-| `status` | string | yes | The checks' combined status: PASS, REVIEW or FAIL. |
+| `status` | string | yes | The verdict as a status, from the figures, the checks and the overall status: PASS, REVIEW or FAIL. |
 | `status_summary` | string | yes | The status in words. |
 | `health_score` | number or null | yes | A score from the engine, when it gives one (null otherwise). |
 | `max_r_hat` | number | no | The largest R-hat across the model's parameters (1 is perfect mixing). |

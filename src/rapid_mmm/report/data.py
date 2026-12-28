@@ -17,7 +17,6 @@ from pathlib import Path
 
 from .. import i18n, regions
 from ..errors import UserFacingError, UserValueError, require_extra
-from ..health_rules import apply_standard
 from ..i18n import DEFAULT, PSEUDO, resolve, t
 from ..results import MMMResults, quantile
 from . import fmt
@@ -421,15 +420,15 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
             r = replace(r, geos={})
             one_region |= its_regions
         period = period or r.period
-        status = (apply_standard(r.health).get("status") if r.health else None) or "UNKNOWN"
+        its_health = r.judged_health()       # the dashboard's and the tools' verdict too
+        status = its_health["status"]
         if status in ("FAIL", "UNKNOWN"):
             # v0.12: health that can't be judged is left out like a failure,
             # and named on the health slide.
             left_out[key] = status
-            left_health[key] = {"engine": spec["engine"], "status": status,
-                                "health": apply_standard(r.health) if r.health else {}}
+            left_health[key] = {"engine": spec["engine"], "status": status, "health": its_health}
             continue
-        all_health[key] = apply_standard(r.health) if r.health else {}
+        all_health[key] = its_health
         models[key] = model_stats(key, spec["engine"], r, status)
     models = dict(sorted(models.items(), key=lambda kv: ENGINE_ORDER.index(kv[1].engine)
                          if kv[1].engine in ENGINE_ORDER else 99))

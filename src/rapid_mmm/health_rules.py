@@ -183,6 +183,10 @@ SAMPLER_KEYS = ("max_r_hat", "r_hat_undefined", "divergences", "draws", "min_ess
 NOT_ASSESSED_STATUS = "REVIEW"     # a check that can't be done caps; it never passes
 
 
+def _number(v) -> bool:
+    return v is not None and math.isfinite(v)
+
+
 def sampled(h: dict) -> bool:
     """Whether a health block comes from an MCMC fit: its exporter marks it
     (``mcmc``, v0.12) or it carries any sampler number. Robyn and ARIMA
@@ -216,11 +220,11 @@ def sampler_checks(h: dict) -> list[dict]:
         out.append(rhat_check(float(h["max_r_hat"]), h.get("max_r_hat_parameter")))
     elif not h.get("r_hat_undefined"):
         out.append(not_assessed_check("Convergence", "the export records no R-hat"))
-    if h.get("divergences") is not None and h.get("draws"):
+    if _number(h.get("divergences")) and _number(h.get("draws")) and h["draws"]:
         out.append(divergence_check(int(h["divergences"]), int(h["draws"])))
     else:
         out.append(not_assessed_check(
-            "Divergences", "the export records no divergence count" if h.get("divergences") is None
+            "Divergences", "the export records no divergence count" if not _number(h.get("divergences"))
             else "the export records divergences but not the number of draws"))
     if h.get("min_ess_bulk") is not None:
         out.append(ess_check(float(h["min_ess_bulk"]), h.get("min_ess_parameter")))
@@ -230,7 +234,21 @@ def sampler_checks(h: dict) -> list[dict]:
     return out
 
 
-HOLDOUT_MAPE_REVIEW = 0.20
+FIT_R2_FAIL = 0.0             # below it, worse than predicting the average
+HOLDOUT_MAPE_REVIEW = 0.20    # in-sample too, when there is no holdout
+
+ORDER = {"PASS": 0, "REVIEW": 1, "FAIL": 2}
+
+
+def level(status) -> str:
+    """A status as PASS, REVIEW or FAIL. One that is missing, or that no rule
+    here knows, needs review: neither is a pass."""
+    s = str(status or "").upper()
+    return s if s in ORDER else "REVIEW"
+
+
+def worst(statuses) -> str:
+    return max((level(s) for s in statuses), key=ORDER.get)
 
 
 GOODNESS = "Goodness of fit"
@@ -255,8 +273,7 @@ def missing_fit(h: dict) -> dict | None:
     None when it has both R² and MAPE. R² is missing for a one-week holdout,
     since one week has no variation to explain."""
     stats, label = _judged_fit(h)
-    gone = [name for key, name in (("r_squared", "R²"), ("mape", "MAPE"))
-            if stats.get(key) is None or not math.isfinite(stats[key])]
+    gone = [name for key, name in (("r_squared", "R²"), ("mape", "MAPE")) if not _number(stats.get(key))]
     if not gone:
         return None
     if label == "Holdout":
@@ -287,6 +304,22 @@ def with_fit_check(health: dict) -> dict:
     return out
 
 
+def fit_findings(h: dict) -> list[tuple[str, str]]:
+    """What is wrong with the figures goodness of fit is judged on, as
+    ``(status, sentence)``: an R² below 0 fails, a MAPE above 20% needs
+    review. Empty when neither is so."""
+    stats, label = _judged_fit(h)
+    r2, mape, out = stats.get("r_squared"), stats.get("mape"), []
+    held, unseen = label == "Holdout", "didn't see"
+    if _number(r2) and r2 < FIT_R2_FAIL:
+        out.append(("FAIL", f"{label} R² is {r2:.2f}: the model predicts "
+                            f"{'held-out weeks' if held else 'the weeks it was fitted on'} worse than their average."))
+    if _number(mape) and mape > HOLDOUT_MAPE_REVIEW:
+        out.append(("REVIEW", f"{label} error is high: MAPE {mape:.0%} on weeks the model "
+                              f"{unseen if held else 'was fitted on'} (above {HOLDOUT_MAPE_REVIEW:.0%})."))
+    return out
+
+
 def fit_checks(h: dict) -> list[dict]:
     """The sampler checks plus goodness of fit (holdout when there is one,
     else in-sample), as hb and PyMC-Marketing exports carry them. Missing
@@ -294,8 +327,8 @@ def fit_checks(h: dict) -> list[dict]:
     checks = sampler_checks(h)
     stats, label = _judged_fit(h)
     r2, mape = stats.get("r_squared"), stats.get("mape")
-    if (r2 is not None and r2 < 0) or (mape is not None and mape > HOLDOUT_MAPE_REVIEW):
-        status = "REVIEW"
+    if found := fit_findings(h):
+        status = worst(s for s, _ in found)
     elif gap := missing_fit(h):
         return checks + [gap]
     else:
@@ -304,10 +337,10 @@ def fit_checks(h: dict) -> list[dict]:
     return checks + [{"name": GOODNESS, "status": status, "channels": [], "message": f"{label} {said}."}]
 
 
-ORDER = {"PASS": 0, "REVIEW": 1, "FAIL": 2}
 ENGINE_REVIEW = "Engine review"
 STANDARD_NOTE = ("The status follows the shared convergence standard (health_rules); the "
                  "engine's own review was more lenient and is kept as engine_status.")
+OWN_SUMMARY = " The engine's own summary: "
 
 
 def apply_standard(health: dict) -> dict:
@@ -352,6 +385,85 @@ def apply_standard(health: dict) -> dict:
         engine_summary = health.get("engine_summary", health.get("summary"))
         why = "; ".join(c["message"].rstrip(".") for c in judged if c["status"] == worst)
         out["summary"] = (f"{worst} on the shared convergence standard ({why})."
-                          + (f" The engine's own summary: {engine_summary}" if engine_summary else ""))
+                          + (f"{OWN_SUMMARY}{engine_summary}" if engine_summary else ""))
         out["engine_summary"] = engine_summary      # None too, so a second pass doesn't nest
     return out
+
+
+# The one verdict (0.12.4), defined for readers in docs/model_health.md.
+UNKNOWN = "UNKNOWN"
+VERDICTS = {"PASS": "Healthy", "REVIEW": "Usable with caution", "FAIL": "Not reliable", UNKNOWN: "Unknown"}
+DOCS_PAGE = "docs/model_health.md"
+
+
+def docs_url() -> str:
+    """The definition's page as of the version that is running, never main:
+    an old report keeps pointing at the thresholds it used."""
+    from . import __version__
+    return f"https://github.com/dataloton/rapid-mmm/blob/v{__version__}/{DOCS_PAGE}"
+
+
+def _made_by(h: dict, engine: str | None, *names: str) -> bool:
+    said = f"{engine or ''} {h.get('source') or ''}".lower()
+    return any(n in said for n in names)
+
+
+def judged(health: dict | None, engine: str | None = None) -> dict:
+    """An export's health block as every reader sees it: the report, the
+    dashboard, the grades and the tools. ``status`` is the worst of the
+    model's figures (sampler and goodness of fit), every check in the export,
+    and the export's own overall status, and ``checks`` holds a check for
+    each reason. What can't be judged is a "not assessed" check at REVIEW: a
+    missing overall status, a missing list of checks, and a Robyn model with
+    no word on whether its search converged. A block with nothing to judge
+    has the status UNKNOWN. A failed model's ``summary`` says that it failed
+    and why: the engine's own text stays only if it says so too, and a
+    failing check it leaves out is added. "All checks passed" never stands
+    under REVIEW either ("Passed with reviews" does). ``engine`` is the export's own engine name: a
+    health block that lost every sampler figure doesn't say what made it.
+    Pure and idempotent."""
+    h = dict(health or {})
+    if str(h.get("status") or "").upper() == UNKNOWN:       # says nothing, as a missing status does
+        h.pop("status")
+    own, listed = h.get("status"), h.get("checks")
+    if not (own or listed or sampled(h) or any(_number(v) for v in _judged_fit(h)[0].values())):
+        return {**h, "status": UNKNOWN}
+    if not sampled(h) and _made_by(h, engine, "meridian", "pymc"):      # hb's name has PyMC in it
+        h["mcmc"] = True
+    out = dict(apply_standard(with_fit_check(h)))
+    checks = [dict(c, status=level(c.get("status"))) for c in out.get("checks") or []]
+    names = {c.get("name") for c in checks}
+    if not (own and listed) and ENGINE_REVIEW not in names:
+        checks.append(not_assessed_check(ENGINE_REVIEW, "the export records no status of the engine's own" if listed
+                                         else "the export lists no checks of the engine's own"))
+    if (h.get("robyn") or _made_by(h, engine, "robyn")) and "Convergence" not in names:
+        checks.append(not_assessed_check("Convergence", "the export doesn't say whether Robyn's search converged"))
+    if found := fit_findings(h):
+        by_figures = worst(s for s, _ in found)
+        was = next((c for c in checks if c.get("name") == GOODNESS), None)
+        if was is None or ORDER[by_figures] > ORDER[was["status"]]:
+            now = {"name": GOODNESS, "status": by_figures, "channels": (was or {}).get("channels") or [],
+                   "message": " ".join(m for _, m in found), **({"engine_status": was["status"]} if was else {})}
+            checks = [now if c is was else c for c in checks] if was else checks + [now]
+    status = worst([c["status"] for c in checks] + [s for s in (own, out.get("status")) if s])
+    if ORDER[status] > max(ORDER[c["status"]] for c in checks):
+        # The engine's overall status is worse than any check it lists.
+        checks = [c for c in checks if c.get("name") != ENGINE_REVIEW] + [{
+            "name": ENGINE_REVIEW, "status": status, "channels": [],
+            "message": f"The engine's own review of the whole model says {status}."}]
+    why = [(c.get("name"), str(c.get("message") or c.get("name")).rstrip(".")) for c in checks if c["status"] == status]
+    said = str(out.get("summary") or "").partition(OWN_SUMMARY)[0]
+    if level(out.get("status")) != status or not out.get("status") or (
+            status == "FAIL" and not said.lower().startswith("fail")) or (
+            status == "REVIEW" and "passed" in said.lower() and "review" not in said.lower()):
+        out["summary"] = f"{status}: {'; '.join(m for _, m in why)}."
+    elif status == "FAIL":      # without the engine's own summary, which can say "all checks passed"
+        sampler = {c["name"] for c in sampler_checks(h)}
+        also = [m for name, m in why if name not in sampler and m not in said]
+        out["summary"] = said + (f" Also: {'; '.join(also)}." if also else "")
+    return {**out, "checks": checks, "status": status}
+
+
+def health_status(health: dict | None) -> str:
+    """PASS, REVIEW, FAIL or UNKNOWN: ``judged``'s status alone."""
+    return judged(health)["status"]

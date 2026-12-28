@@ -244,6 +244,8 @@ def _text_box(shape, prims: list[dict]) -> None:
             if q["ls"]:
                 rpr.set("spc", str(int(round(q["ls"] * q["size"] * PT * 100))))
             _alpha(rpr, q.get("op", 1))
+            if q.get("href"):
+                r.hyperlink.address = q["href"]
 
 
 # ----------------------------------------------------------------- shapes

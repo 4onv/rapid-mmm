@@ -3474,6 +3474,10 @@
       ]
      }
     ],
+    "foot_link": {
+     "t": "What each verdict means, in version <version>.",
+     "href": "https://github.com/dataloton/rapid-mmm/blob/v<version>/docs/model_health.md"
+    },
     "footer": [
      "Sample business A · Marketing mix results · Jan 2026 – Jun 2026",
      "Demonstration on made-up exports · Rapid MMM"

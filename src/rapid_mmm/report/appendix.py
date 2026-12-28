@@ -1578,16 +1578,20 @@ def data_checks(f: Facts) -> Slide | None:
                  footnotes=[t("a16.footnote_one" if f.inp.one_series else "a16.footnote")])
 
 
-def _rhat_cell(engine: str, rh) -> str:
-    """Robyn has no sampler, so R-hat doesn't apply to it; for a sampled
-    model a missing R-hat is undefined, which fails the standard (v0.12)."""
+def _rhat_cell(engine: str, h: dict) -> str:
+    """Robyn has no sampler, so R-hat doesn't apply to it. An undefined R-hat
+    fails; one the export doesn't record is not assessed."""
+    rh = h.get("max_r_hat")
     if engine == "robyn":
         return t("a17.not_applicable")
-    return fmt.rhat(rh) if rh is not None else t("a17.undefined")
+    if rh is None and not h.get("r_hat_undefined"):
+        return t("a17.not_recorded")
+    return fmt.rhat(rh) if rh is not None and math.isfinite(rh) else t("a17.undefined")
 
 
 def health(f: Facts) -> Slide:
-    from ..health_rules import RHAT_PASS as PASS_R_HAT, RHAT_REVIEW as REVIEW_R_HAT
+    from .. import __version__
+    from ..health_rules import RHAT_PASS as PASS_R_HAT, RHAT_REVIEW as REVIEW_R_HAT, docs_url
     inp = f.inp
     cols = [{"label": t("a17.model"), "w": 0.22}, {"label": t("a17.status"), "w": 0.10},
             {"label": t("a17.verdict"), "w": 0.22}, {"label": t("a17.rhat"), "w": 0.12, "align": "end"},
@@ -1598,7 +1602,7 @@ def health(f: Facts) -> Slide:
         h = inp.health.get(m.key) or {}
         rows.append({"cells": [{"t": _ename(m), "bold": True}, {"t": rules.health_status(m.status), "bold": True,
                                                                 "tone": "up" if m.status == "PASS" else "warn"},
-                               {"t": rules.health_verdict(m.status)}, {"t": _rhat_cell(m.engine, h.get("max_r_hat"))},
+                               {"t": rules.health_verdict(m.status)}, {"t": _rhat_cell(m.engine, h)},
                                {"t": str(h.get("divergences", "–"))},
                                {"t": fmt.ratio(m.roi) + (f" ({fmt.ratio_interval(*m.roi_ci)})" if m.roi_ci else "")}]})
     for key, lo in inp.left_out_health.items():
@@ -1611,7 +1615,7 @@ def health(f: Facts) -> Slide:
             {"t": rules.health_status(st), "tone": "down", "bold": True},
             {"t": t("a17.failing", checks=join(failing) or t("a17.standard")) if st == "FAIL"
              else t("a17.no_diagnostics")},
-            {"t": _rhat_cell(lo["engine"], h.get("max_r_hat"))},
+            {"t": _rhat_cell(lo["engine"], h)},
             {"t": str(h.get("divergences", "–"))}, {"t": t("a17.left_out")}]})
     n_ok = len(f.models)
     n_out = sum(lo.get("status", "FAIL") == "FAIL" for lo in inp.left_out_health.values())
@@ -1628,7 +1632,8 @@ def health(f: Facts) -> Slide:
         lo["engine"] == "robyn" for lo in inp.left_out_health.values())
     short = [_ename(m) for m in f.models if missing_weeks.marked(m.results.model_health())]
     return Slide("table", "appendix", t("a17.kicker"), head, "a17.pass_and_left_out",
-                 data={"columns": cols, "rows": rows},
+                 data={"columns": cols, "rows": rows,
+                       "foot_link": {"t": t("a17.definition", version=__version__), "href": docs_url()}},
                  footnotes=[seq(t("a17.footnote", **{"pass": fmt.index(PASS_R_HAT, 2)},
                                   review=fmt.index(REVIEW_R_HAT, 2)), t("a17.robyn") if robyn_shown else "")]
                  + ([t("a17.regions")] if any(regions.failed(lo["health"]) for lo in inp.left_out_health.values())
