@@ -175,18 +175,14 @@ they were applied (details for each rule below).
 
 ### Convergence: one standard for every engine
 
-Every MCMC engine's health check uses the same rules
-([`health_rules.py`](../src/rapid_mmm/health_rules.py)), and
-`get_model_health` re-applies them to older exports:
+Every MCMC engine's health check uses the same limits on R-hat, divergent
+draws and bulk ESS, listed in
+[What a model's health verdict means](model_health.md#the-figures-and-their-thresholds),
+and older exports are judged on them again when they are read.
 
-| Check | Pass | Review | Fail |
-| --- | --- | --- | --- |
-| Max R-hat | ≤ 1.01 | ≤ 1.05 | above 1.05 |
-| Divergent transitions (share of draws) | none | ≤ 1% | above 1% |
-| Minimum bulk ESS | ≥ 400 | ≥ 100 | below 100 |
-
-This is an approved criteria change made after seeing results. Before it,
-`get_model_health` and the PyMC-Marketing exporter used Meridian's
+The convergence limits are an approved criteria change made after seeing
+results. Before it, `get_model_health` and the PyMC-Marketing exporter used
+Meridian's
 ConvergenceConfig limits (review above 1.2, fail above 10), so business C's
 pooled PyMC-Marketing fit passed at R-hat 1.09. The divergence line is an
 **approved criteria decision, made knowing its effect on hb**: any

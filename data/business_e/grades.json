@@ -3629,7 +3629,7 @@
      "Divergences": "REVIEW",
      "Effective sample size": "REVIEW"
     },
-    "summary": "REVIEW on the shared convergence standard (Max R-hat is 1.038 (xi_c): above 1.01, so the chains aren't fully converged; run longer chains before trusting the intervals; 10 divergent transitions (0.2% of draws): the sampler struggled in part of the posterior, so treat intervals with care). The engine's own summary: Passed: No major quality issues were identified."
+    "summary": "REVIEW on the shared convergence standard (Max R-hat is 1.038 (xi_c): above 1.01, so the chains aren't fully converged; run longer chains before trusting the intervals; 10 divergent transitions (0.2% of draws): the sampler struggled in part of the posterior, so treat intervals with care; Effective sample size not assessed: the export records no bulk effective sample size. The status is held at REVIEW until it can be checked). The engine's own summary: Passed: No major quality issues were identified."
    },
    "predictive_check": {
     "level": null,
@@ -5471,7 +5471,7 @@
      "Divergences": "REVIEW",
      "Effective sample size": "REVIEW"
     },
-    "summary": "FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified."
+    "summary": "FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable)."
    },
    "predictive_check": {
     "level": null,
@@ -5645,7 +5645,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -5829,7 +5829,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -6002,7 +6002,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -6194,7 +6194,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -6356,7 +6356,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -6534,7 +6534,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -6724,7 +6724,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -6865,7 +6865,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -7026,7 +7026,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {
@@ -7183,7 +7183,7 @@
        "letter": "D",
        "reason": "the chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks",
        "found": "The chains split (a stuck chain or competing modes); high R-hat: a stuck chain or competing modes; the model failed its health checks.",
-       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.; holdout: not assessed: the export has no holdout.",
+       "evidence": "R-hat 1.057; 23 divergent draws; health: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).; holdout: not assessed: the export has no holdout.",
        "fix": "Refit with more tuning, or a tighter prior on the channels that swap. Review the model's setup and refit it. Fix or refit the model before using it."
       },
       "data": {

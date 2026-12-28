@@ -24,13 +24,24 @@ def foot_height(s: Slide) -> float:
     """Height the wrapped footnotes take at the foot of the content area."""
     if not s.footnotes:
         return 0.0
-    return measure_lines(" ".join(s.footnotes), "r", FOOT_SIZE, CW) * FOOT_SIZE * FOOT_LH
+    link = s.data.get("foot_link")
+    said = " ".join([*s.footnotes, link["t"]] if link else s.footnotes)
+    return measure_lines(said, "r", FOOT_SIZE, CW) * FOOT_SIZE * FOOT_LH
 
 
 def foot(c: Canvas, s: Slide, bottom: float = 848 - 6) -> None:
-    """Footnotes wrapped to the content width, ending just above the footer line."""
-    if s.footnotes:
-        c.para(L, bottom - foot_height(s), CW, " ".join(s.footnotes), FOOT_SIZE, "r", MUTED, lh=FOOT_LH)
+    """Footnotes wrapped to the content width, ending just above the footer
+    line. ``foot_link`` ({"t", "href"}) is a last sentence that is a link."""
+    if not s.footnotes:
+        return
+    said, link = " ".join(s.footnotes), s.data.get("foot_link")
+    runs = [(said + " ", "r", MUTED), (link["t"], "r", TEAL)] if link else [(said, "r", MUTED)]
+    first = len(c.prims)
+    c.runs(L, bottom - foot_height(s), CW, runs, FOOT_SIZE, lh=FOOT_LH)
+    if link:
+        for p in c.prims[first:]:
+            if p["fill"] == TEAL:
+                p["href"] = link["href"]
 
 
 def frame(s: Slide) -> tuple[Canvas, float]:

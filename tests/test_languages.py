@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from dashboard_helpers import ROOT, node, read_page  # noqa: F401
-from rapid_mmm import dashboard, i18n
+from rapid_mmm import __version__, dashboard, i18n
 from rapid_mmm.errors import InternalError
 from rapid_mmm.known_text import figures as figures_in_text
 from rapid_mmm.known_text import known
@@ -478,7 +478,10 @@ def figures_said(texts, lang: str) -> Counter:
 def figure_problems(english, translated, lang: str) -> list:
     """Figures a slide's translation loses or adds. It may add ones ("1 $ de
     plus" for "the next dollar"), and writes "33 cents" as 0,33 $."""
-    from rapid_mmm.report.model import texts
+    from rapid_mmm.report.model import texts as every_text
+
+    def texts(slide):       # "0.12.3" is a version, not a figure (A17's link, 0.12.4)
+        return [s.replace(f"v{__version__}", "").replace(f"version {__version__}", "") for s in every_text(slide)]
     # What is quoted in English keeps the English marks.
     quote = i18n.catalogue(lang)["messages"]["dash.own_words"]["text"].split("{")[0]
     halves = [s.partition(quote) for s in texts(translated)]

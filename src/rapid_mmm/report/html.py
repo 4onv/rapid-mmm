@@ -70,9 +70,11 @@ def _svg(prims: list[dict]) -> str:
             # Browsers measure Inter about 2% wider than the font's own metrics, which
             # the layout (and the PDF) use: pin each line to the width the layout gave it.
             tl = text_width(p["s"], p["w"], p["size"], p["ls"])
-            out.append(f'<text x="{_n(start_x(p))}" y="{_n(p["y"])}" font-family="{font_name(p["w"])}" '
-                       f'font-size="{_n(p["size"])}" fill="{p["fill"]}"{ls}{op} textLength="{_n(tl)}" '
-                       f'lengthAdjust="spacingAndGlyphs">{escape(p["s"], quote=False)}</text>')
+            line = (f'<text x="{_n(start_x(p))}" y="{_n(p["y"])}" font-family="{font_name(p["w"])}" '
+                    f'font-size="{_n(p["size"])}" fill="{p["fill"]}"{ls}{op} textLength="{_n(tl)}" '
+                    f'lengthAdjust="spacingAndGlyphs">{escape(p["s"], quote=False)}</text>')
+            out.append(f'<a href="{escape(p["href"])}" target="_blank" rel="noopener">{line}</a>' if p.get("href")
+                       else line)
     return "".join(out)
 
 

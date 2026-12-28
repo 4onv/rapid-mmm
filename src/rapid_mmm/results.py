@@ -44,7 +44,7 @@ from typing import Mapping
 from . import missing_weeks, regions
 from .errors import InternalError, UserFileNotFoundError, UserKeyError, UserValueError
 from .health_rules import STANDARD as CONVERGENCE_STANDARD
-from .health_rules import sampler_checks, with_fit_check
+from .health_rules import GOODNESS, UNKNOWN, VERDICTS, fit_findings, judged, missing_fit, with_fit_check
 
 # holdout_predictions.csv's interval columns (export_common.INTERVAL_COLUMNS).
 HOLDOUT_BAND = ("lower_90", "upper_90")
@@ -54,9 +54,14 @@ Points = tuple[tuple[float, float], ...]
 # Relative spend increase used for marginal ROI, matching Meridian's 1% default.
 MROI_STEP = 0.01
 
-# Model-health thresholds. Sampler convergence follows health_rules (one
-# standard for every MCMC engine).
-HOLDOUT_MAPE_CAUTION = 0.20
+# What each health verdict asks of the reader. The rules are health_rules'.
+EXPLANATIONS = {
+    "PASS": "The model passed all of its exported quality checks.",
+    "REVIEW": ("The model passed the critical checks, but some results "
+               "need a closer look before you act on them."),
+    "FAIL": ("The model failed at least one critical check. Don't base "
+             "budget decisions on it until the issues below are fixed."),
+}
 
 
 def masked_fit(fit: dict) -> dict:
@@ -983,10 +988,19 @@ class MMMResults:
             "note": "Calibrated with experiment: " + "; ".join(parts) + "." + how,
         }
 
+    def judged_health(self) -> dict:
+        """The export's health block with its one status and a check for each
+        reason (``health_rules.judged``): what the report, the dashboard, the
+        grades and the tools all read."""
+        return judged(self.health, self.engine)
+
+    def health_status(self) -> str:
+        """PASS, REVIEW, FAIL, or UNKNOWN when there is nothing to judge."""
+        return self.judged_health()["status"]
+
     def model_health(self) -> dict:
         """Fit diagnostics with a plain-English verdict and warnings."""
-        h = self.health
-        if not h:
+        if not self.health:
             return {
                 "verdict": "Unknown",
                 "explanation": "No diagnostics were exported with this model, so "
@@ -995,9 +1009,19 @@ class MMMResults:
                 "warnings": [],
             }
 
-        # Our own short warnings, keyed by the model check that covers the
-        # same ground, so that check's longer message isn't repeated.
-        own: dict[str, list[tuple[bool, str]]] = {}  # check -> [(is_fatal, msg)]
+        h = self.judged_health()
+        status, checks = h["status"], h.get("checks") or []
+        if status == UNKNOWN:
+            # Diagnostics with nothing to judge (v0.12): unknown, never healthy.
+            return {"verdict": VERDICTS[UNKNOWN],
+                    "explanation": "The exported diagnostics have no status and no checks, so "
+                                   "this model's fit can't be judged. Re-export it.",
+                    "warnings": []}
+        # Our own short warnings about the fit figures, said in place of the
+        # check that covers the same ground, so its message isn't repeated.
+        figures = [msg for _, msg in fit_findings(h)]
+        if figures and (gap := missing_fit(h)):
+            figures.append(gap["message"])
         rhat = h.get("max_r_hat")
 
         fit = h.get("fit") or {}
@@ -1009,68 +1033,24 @@ class MMMResults:
             # Fit is judged on the fitted weeks only (Meridian's Train split).
             fit = masked_fit(fit)
             test = None
-        if test:
-            if test.get("r_squared") is not None and test["r_squared"] < 0:
-                own.setdefault("Goodness of fit", []).append((True, (
-                    f"Holdout R² is {test['r_squared']:.2f}: the model predicts "
-                    "held-out weeks worse than their average.")))
-            if test.get("mape") is not None and test["mape"] > HOLDOUT_MAPE_CAUTION:
-                own.setdefault("Goodness of fit", []).append((False, (
-                    f"Holdout error is high: MAPE {test['mape']:.0%} on weeks the "
-                    f"model didn't see (above {HOLDOUT_MAPE_CAUTION:.0%}).")))
-
-        fatal, caution = [], []
-        # The shared convergence standard replaces whatever the engine (or an
-        # older export) judged R-hat, divergences and ESS by.
-        shared = {c["name"]: c for c in sampler_checks(h)}
-        exported = h.get("checks", [])
-        checks = [shared.pop(c.get("name"), c) for c in exported] + list(shared.values())
-        if not checks and not h.get("status"):
-            # Diagnostics with nothing to judge (v0.12): unknown, never healthy.
-            return {"verdict": "Unknown",
-                    "explanation": "The exported diagnostics have no status and no checks, so "
-                                   "this model's fit can't be judged. Re-export it.",
-                    "warnings": []}
-        order = {"PASS": 0, "REVIEW": 1, "FAIL": 2}
-        # A check without a status is not a pass (v0.12).
-        status = max(((c.get("status") or "REVIEW").upper() for c in checks),
-                     key=lambda x: order.get(x, 0), default=(h.get("status") or "").upper())
+        said: dict[str, list[str]] = {"FAIL": [], "REVIEW": []}
         for chk in checks:
-            st = (chk.get("status") or "").upper()
+            st = chk["status"]
+            if st == "PASS":
+                continue
             name = chk.get("name", "Check")
-            if name in own:
-                # The model failing the check makes our warnings for it fatal.
-                for is_fatal, msg in own.pop(name):
-                    (fatal if is_fatal or st == "FAIL" else caution).append(msg)
+            if name == GOODNESS and figures:
+                said[st] += figures
                 continue
             text = chk.get("message") or st.lower()
             # A "not assessed" message already starts with the check's name.
-            msg = text if text.startswith(name) else f"{name}: {text}"
-            if st == "FAIL":
-                fatal.append(msg)
-            elif st == "REVIEW":
-                caution.append(msg)
-        for items in own.values():
-            for is_fatal, msg in items:
-                (fatal if is_fatal else caution).append(msg)
-
-        if status == "FAIL" or fatal:
-            verdict = "Not reliable"
-            explanation = ("The model failed at least one critical check. Don't base "
-                           "budget decisions on it until the issues below are fixed.")
-        elif status == "REVIEW" or caution:
-            verdict = "Usable with caution"
-            explanation = ("The model passed the critical checks, but some results "
-                           "need a closer look before you act on them.")
-        else:
-            verdict = "Healthy"
-            explanation = "The model passed all of its exported quality checks."
+            said[st].append(text if text.startswith(name) else f"{name}: {text}")
 
         out = {
-            "verdict": verdict,
-            "explanation": explanation,
-            "warnings": fatal + caution,
-            "status": h.get("status"),
+            "verdict": VERDICTS[status],
+            "explanation": EXPLANATIONS[status],
+            "warnings": said["FAIL"] + said["REVIEW"],
+            "status": status,
             "status_summary": h.get("summary"),
             "health_score": h.get("health_score"),
             "max_r_hat": rhat,

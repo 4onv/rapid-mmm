@@ -2187,7 +2187,7 @@
      "Divergences": "REVIEW",
      "Effective sample size": "REVIEW"
     },
-    "summary": "REVIEW on the shared convergence standard (Max R-hat is 1.025 (knot_values): above 1.01, so the chains aren't fully converged; run longer chains before trusting the intervals; 16 divergent transitions (0.4% of draws): the sampler struggled in part of the posterior, so treat intervals with care). The engine's own summary: Passed with reviews: Review is needed."
+    "summary": "REVIEW on the shared convergence standard (Max R-hat is 1.025 (knot_values): above 1.01, so the chains aren't fully converged; run longer chains before trusting the intervals; 16 divergent transitions (0.4% of draws): the sampler struggled in part of the posterior, so treat intervals with care; Effective sample size not assessed: the export records no bulk effective sample size. The status is held at REVIEW until it can be checked). The engine's own summary: Passed with reviews: Review is needed."
    },
    "predictive_check": {
     "level": null,

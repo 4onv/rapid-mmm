@@ -25,12 +25,12 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from functools import partial
 
-from . import i18n, regions
+from . import __version__, i18n, regions
 from .compare import agreement_clause, basis_text, compare_models, data_files, named_verdict
 from .errors import InternalError, UserValueError, user_message
 from .evidence import MTA_LESS, MTA_MORE, media_adds, mta_crosscheck
 from .grades import REASON_WORDS, action_text, also_limited_by, one_engine_note
-from .health_rules import RHAT_PASS, RHAT_REVIEW, apply_standard, rhat_text
+from .health_rules import RHAT_PASS, RHAT_REVIEW, docs_url, rhat_text
 from .i18n import capped, formats, marks, seq, sentence, t
 from .known_text import known
 from .models import ModelSet, model_folders, parse_models_spec, read_models_json
@@ -260,7 +260,7 @@ def rhat_line(h: dict | None) -> str | None:
     h = h or {}
     if h.get("r_hat_undefined"):
         return t("dash.rhat_undefined", n=len(h["r_hat_undefined"]))
-    if h.get("max_r_hat") is None:
+    if h.get("max_r_hat") is None or not math.isfinite(h["max_r_hat"]):
         return None
     return t("dash.rhat", value=marks(rhat_text(h["max_r_hat"])), named=bool(h.get("max_r_hat_parameter")),
              parameter=h.get("max_r_hat_parameter"), ok=marks(str(RHAT_PASS)), review=marks(str(RHAT_REVIEW)))
@@ -386,16 +386,16 @@ def evidence_payload(ms: ModelSet, labels: dict, made: Made | None = None) -> di
 
 
 def model_status(r: MMMResults) -> str:
-    """The model's status on the shared standard (health_rules), as the
-    report judges it: PASS, REVIEW, FAIL, or UNKNOWN without diagnostics."""
-    return (apply_standard(r.health).get("status") if r.health else None) or "UNKNOWN"
+    """The model's one status (health_rules.judged), as the report and the
+    tools have it: PASS, REVIEW, FAIL, or UNKNOWN without diagnostics."""
+    return r.health_status()
 
 
 def failed_model(name: str, r: MMMResults, shown: str) -> dict:
     """A model left out of the page: its name and its failing checks, never
     a result. Matches the report's A17."""
     checks = [{"name": c["name"], "status": c["status"], "message": c.get("message", "")}
-              for c in apply_standard(r.health).get("checks", []) if c.get("status") == "FAIL"]
+              for c in r.judged_health().get("checks", []) if c.get("status") == "FAIL"]
     from .report.rules import low_check
     names = _join([low_check(c["name"]) for c in checks]) or t("dash.shared_standard")
     return {"model": name, "label": shown, "checks": checks, "notice": t("dash.failed", model=shown, checks=names)}
@@ -406,6 +406,11 @@ def _generator() -> str:
         return f"rapid-mmm {version('rapid-mmm')}"
     except PackageNotFoundError:  # pragma: no cover
         return "rapid-mmm dev"
+
+
+def health_docs() -> dict:
+    """Where the health verdicts are defined, for the health tab's link."""
+    return {"href": docs_url(), "version": __version__}
 
 
 def _run_notes(run: dict, channel_labels: dict) -> list[str]:
@@ -440,7 +445,7 @@ def build_payload(ms: ModelSet, labels: dict | None = None, inputs: "Run | None"
     failed = [failed_model(m, r, shown[m]) for m, r in ms.models.items() if model_status(r) == "FAIL"]
     out = {f["model"] for f in failed}
     if len(out) == len(ms.names):
-        return {"generator": _generator(), "health_only": True, "default_model": None, "models": [],
+        return {"generator": _generator(), "health_docs": health_docs(), "health_only": True, "default_model": None, "models": [],
                 "per_model": {}, "compare": None, "evidence": None, "takeaways": {},
                 "optimizer_limits": [limit_key(p) for p in OPTIMIZER_LIMITS],
                 "labels": {"models": shown, "channels": {}}, "failed_models": failed}
@@ -747,6 +752,7 @@ def _build_payload(ms: ModelSet, model_labels: dict, inputs: "Run | None", sourc
                   if len(ms.names) > 1 and not split else None)
     payload = {
         "generator": _generator(),
+        "health_docs": health_docs(),
         "default_model": ms.default,
         "models": [row for row in ms.describe() if row["kind"] == "mmm"],
         "per_model": per_model,

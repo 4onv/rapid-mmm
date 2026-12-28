@@ -261,6 +261,7 @@ def health_with_benchmarks(name: str, mmm, benchmarks: dict) -> dict:
             out["verdict"] = "Usable with caution"
             out["explanation"] = ("The model passed its own checks but doesn't beat a "
                                   "no-media forecast on held-out weeks; see the warnings.")
+            out |= {"status": "REVIEW", "status_summary": out["explanation"]}
     return out
 
 

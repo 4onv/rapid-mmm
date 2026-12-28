@@ -9,6 +9,7 @@ import pytest
 
 from rapid_mmm import dashboard
 from rapid_mmm.dashboard import CHART_JS_SRI, CHART_JS_URL, build, label, main, money
+from rapid_mmm.health_rules import docs_url
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -157,9 +158,10 @@ def test_robyn_band_is_the_range_across_models(site):
 def test_only_request_is_the_pinned_chart_library(site):
     html = site.read_text(encoding="utf-8")
     credit = "https://github.com/dataloton"
-    assert set(re.findall(r"https?://[^\s\"'<>);]+", html)) == {CHART_JS_URL, credit}
+    # 0.12.4: the page that defines the health verdicts, a link and nothing more.
+    assert set(re.findall(r"https?://[^\s\"'<>);]+", html)) == {CHART_JS_URL, credit, docs_url()}
     # The credit is a link the reader can follow, never something the page loads.
-    assert html.count(credit) == 1 and f'<a href="{credit}">dataloton</a>' in html
+    assert html.count(f'{credit}"') == 1 and f'<a href="{credit}">dataloton</a>' in html
     assert "@4.6.2/" in CHART_JS_URL and CHART_JS_SRI.startswith("sha256-")
     tags = re.findall(r"<script\b[^>]*\bsrc=[^>]*>", html)
     assert tags == [f'<script src="{CHART_JS_URL}" integrity="{CHART_JS_SRI}" '

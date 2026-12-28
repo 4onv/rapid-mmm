@@ -45,7 +45,7 @@ from . import missing_weeks, number_columns, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
-from .health_rules import not_assessed_check
+from .health_rules import fit_findings, missing_fit, not_assessed_check, worst
 from .history import record_run
 from .textfiles import open_text, write_text
 from .export_common import (
@@ -597,12 +597,15 @@ def extract_health(raw: dict, holdout: dict | None, engine: str) -> dict:
                f"{len(y) - val_end} are reported. " + holdout_leak(raw))
     elif test:          # a one-week test has no R²
         st = None
+    elif gap := missing_fit({"fit": {"national": fit}}):
+        st = None
     else:
-        st = "PASS"
-        msg = (f"In-sample R² {fit['all']['r_squared']:.2f}; no holdout window, so fit "
-               "on unseen weeks isn't checked.")
+        found = fit_findings({"fit": {"national": fit}})
+        st = worst(["PASS", *(s for s, _ in found)])
+        msg = " ".join([*(m for _, m in found), f"In-sample R² {fit['all']['r_squared']:.2f}; no holdout "
+                                                "window, so fit on unseen weeks isn't checked."])
     checks.append({"name": "Goodness of fit", "status": st, "message": msg} if st else
-                  not_assessed_check("Goodness of fit", "the holdout has no R²"))
+                  not_assessed_check("Goodness of fit", "the holdout has no R²") if test else gap)
     rssd = m.get("decomp.rssd")
     if rssd is not None:
         checks.append({
@@ -629,14 +632,14 @@ def extract_health(raw: dict, holdout: dict | None, engine: str) -> dict:
             "Calibration", f"{len(missing)} of {len(lift_rows)} lift test row(s) have no "
                            "MAPE.LIFT, so the model's miss on them is unknown"))
     elif lift_rows:
-        worst = max(r["mape_lift"] for r in lift_rows)
+        miss = max(r["mape_lift"] for r in lift_rows)
         checks.append({
             "name": "Calibration",
-            "status": "REVIEW" if worst > LIFT_MAPE_REVIEW else "PASS",
-            "message": (f"The selected model misses a lift test by {worst:.0%} (MAPE.LIFT; "
+            "status": "REVIEW" if miss > LIFT_MAPE_REVIEW else "PASS",
+            "message": (f"The selected model misses a lift test by {miss:.0%} (MAPE.LIFT; "
                         f"above {LIFT_MAPE_REVIEW:.0%} needs a look)."
-                        if worst > LIFT_MAPE_REVIEW else
-                        f"The selected model matches the lift tests within {worst:.0%}.")})
+                        if miss > LIFT_MAPE_REVIEW else
+                        f"The selected model matches the lift tests within {miss:.0%}.")})
     statuses = {c["status"] for c in checks}
     status = "FAIL" if "FAIL" in statuses else "REVIEW" if "REVIEW" in statuses else "PASS"
     summary = {"PASS": "Passed all checks.",

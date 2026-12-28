@@ -152,7 +152,7 @@ Channels by share of media spend, largest first.
 
 ## Models left out of the headline (failed health)
 
-- **meridian_calibrated**: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable). The engine's own summary: Passed: No major quality issues were identified.
+- **meridian_calibrated**: FAIL on the shared convergence standard (Max R-hat is 1.057 (gamma_c): above 1.05, so the chains did not converge; the results are unreliable).
 
 ## Not assessed
 

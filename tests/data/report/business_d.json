@@ -20551,6 +20551,10 @@
       ]
      }
     ],
+    "foot_link": {
+     "t": "What each verdict means, in version <version>.",
+     "href": "https://github.com/dataloton/rapid-mmm/blob/v<version>/docs/model_health.md"
+    },
     "footer": [
      "Business D · Marketing mix results · Jan 2023 – Dec 2025",
      "Demonstration on synthetic data · Rapid MMM"

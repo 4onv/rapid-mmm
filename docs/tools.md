@@ -103,14 +103,11 @@ The examples below are real outputs from the synthetic data, rounded, with the
 }
 ```
 
-The verdict combines three things the exporter reads from the model:
-
-| Verdict | When |
-| --- | --- |
-| **Not reliable** | A check fails (including R-hat above 1.05, more than 1% divergent draws or a minimum bulk ESS below 100), or the holdout R² is below 0 (worse than predicting the average) |
-| **Usable with caution** | A check is flagged for review (including R-hat above 1.01, any divergent draws or a minimum bulk ESS below 400), or the holdout MAPE is above 20% |
-| **Healthy** | None of the above |
-| **Unknown** | The export has no diagnostics (for example, hand-made files) |
+The verdict (Healthy, Usable with caution, Not reliable or Unknown) is the
+worst of the model's own figures, the checks in its export and the engine's
+overall status. The client report and the dashboard read the same one. What
+each verdict means, with every threshold, is in
+[What a model's health verdict means](model_health.md).
 
 Convergence follows one standard for every MCMC engine
 ([`health_rules.py`](../src/rapid_mmm/health_rules.py); see

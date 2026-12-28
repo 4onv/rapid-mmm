@@ -9,7 +9,7 @@ from pathlib import Path
 from ..i18n import DEFAULT, t
 from .draw import lay_out
 from .html import start_x
-from .layout import H, W, _register, font_name
+from .layout import H, W, _register, font_name, text_width
 from .model import Report
 
 
@@ -89,5 +89,8 @@ def _draw(cv, p):
             tx.setTextOrigin(start_x(p), H - p["y"])
             tx.textOut(p["s"])
             cv.drawText(tx)
+            if p.get("href"):
+                x, y, size = start_x(p), H - p["y"], p["size"]
+                cv.linkURL(p["href"], (x, y - size * 0.25, x + text_width(p["s"], p["w"], size, p["ls"]), y + size * 0.8))
     finally:
         cv.restoreState()

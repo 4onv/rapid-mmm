@@ -90,9 +90,8 @@ rapid-mmm-dashboard --out site \
 rapid-mmm-dashboard --run data/business_e/report.json --out site
 ```
 
-A model that fails the shared health standard (R-hat above 1.05, more
-than 1% divergences, ESS under 100) is left out of every number and chart,
-as in the report. The overview names it and the health tab lists its
+A model whose [health verdict](model_health.md) is "Not reliable" is left out
+of every number and chart, as in the report. The overview names it and the health tab lists its
 failing checks. When no model passes, the page shows only the health tab.
 
 With `--run`, the page also shows:

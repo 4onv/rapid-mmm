@@ -36,9 +36,33 @@ have the details. All data in the repo is synthetic.
   its fit figures fail. Both now read "Usable with caution", with what is
   missing, for exports already made too. No export in the repository
   changes.
+- **One health verdict for the report, the dashboard, the grades and the
+  tools** ([issue 126](https://github.com/dataloton/rapid-mmm/issues/126)).
+  The report could call a model "Healthy" that the dashboard called "Not
+  reliable". The verdict is now the worst of the model's own figures, the
+  checks in its export and the engine's overall status, everywhere. With no
+  holdout, R² and MAPE are judged on the weeks the model was fitted on. An
+  export with no overall status or no list of checks, or a Robyn export that
+  doesn't say whether its search converged, can't be "Healthy". No verdict or
+  grade changes for the models in the repository.
 
 ### Changed
 
+- **A new hb, PyMC-Marketing or Robyn export records FAIL when its R² is
+  below 0.** hb and PyMC-Marketing recorded REVIEW. Robyn recorded a pass
+  when it had no holdout, whatever its fit was.
+- **`get_model_health`'s `status` and `status_summary`** are those of the
+  verdict. They used to be the export's own, which could say PASS beside
+  "Usable with caution". For a model that fails, the summary says why
+  and leaves out the engine's own if that says "Passed". "All checks passed"
+  no longer stands on a model that needs review.
+- **An older export with no list of checks reads "Usable with caution"** until
+  you re-export or refit the model. Two kinds can lack the list. A
+  PyMC-Marketing export from 0.4.0 to 0.11.3 has an empty one if none of its
+  health figures could be computed, and 0.12.3 still called it "Healthy". A
+  Meridian export from 0.3.0 to 0.9.1 has none if Meridian's own review
+  didn't run; 0.12.3 already asked for caution there. Exports made with 0.12.0 or later
+  always have the list, for every engine.
 - **Exports already made from data with weeks missing read "Usable with
   caution"** at best, with the reason on the dashboard and on the report's
   model health slide. This works from the weeks an export records, so it can't show
@@ -49,6 +73,10 @@ have the details. All data in the repo is synthetic.
 
 ### Docs
 
+- [What a model's health verdict means](docs/model_health.md) defines the
+  four verdicts, with every threshold. The report's model health slide and
+  the dashboard's model health tab link to it, as it was in the version that
+  built them.
 - [What I plan to build](docs/DECISIONS.md#planned-2026-12-25) gains four
   themes: tests run from start to finish, several outcomes in one model,
   alerts after each refresh, and daily results adjusted by tests.

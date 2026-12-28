@@ -423,6 +423,9 @@ number.
    package" means PyPI's description lacks the `mcp-name` line; "You do not
    have permission" means the name doesn't start with the logged-in
    account's namespace.
-9. [ ] **After the release:** update anything outside the repo that
+9. [ ] **After the release:** open
+   `https://github.com/dataloton/rapid-mmm/blob/vX.Y.Z/docs/model_health.md`,
+   the page that reports and dashboards built by this version link to. It
+   doesn't exist until the tag does. Then update anything outside the repo that
    names the version or the project (directory listings), and note it
    in STATUS.md.
