@@ -31,6 +31,7 @@ for _mod in ("reportlab", "pypdf", "fontTools", "pandas"):
         pytest.importorskip(_mod)
 
 from rapid_mmm import __version__  # noqa: E402
+from rapid_mmm.cli import SUBCOMMANDS  # noqa: E402
 from rapid_mmm.errors import UserValueError  # noqa: E402
 from rapid_mmm.health_rules import docs_url  # noqa: E402
 from rapid_mmm.report import build_report, render  # noqa: E402
@@ -439,6 +440,11 @@ ANALYST_TERMS = [r"\bkb\b", r"\bESS\b", r"R-hat", r"not assessed", r"holdout exp
 # own terms for what the four answers say in plain words.
 MODEL_TERMS = [r"identifiab", r"posterior", r"calibrat", r"\bpriors?\b"]
 ANALYST_TERMS += MODEL_TERMS
+# Added 2026-12-28 (issue 128): a command line, an option or an install name.
+# The steps an analyst takes go to the terminal.
+COMMAND_TERMS = [r"\brapid-mmm(?:-[a-z]+)+\b", r"\brapid-mmm (?:%s)\b" % "|".join(sorted(SUBCOMMANDS)),
+                 r"\brapid-mmm\[", r"(?<![\w-])--[a-z]", r"\b(?:pip|uv|uvx|pipx|python) (?:install|tool|run|-m)\b"]
+ANALYST_TERMS += COMMAND_TERMS
 # A17 and A19 explain R-hat, so they may name it (item D, approved 2026-12-14).
 MAY_NAME_RHAT = ("A17 · MODEL HEALTH", "A19 · METHOD & GLOSSARY")
 # A19 is the glossary: it may name the model's terms too (2026-12-21).
@@ -489,6 +495,18 @@ def test_the_analyst_term_check_catches_one():
                                            ("A7 · X", r"agreement rule"),
                                            ("MODELS CROSS-CHECKED", ANALYST_TERMS[12]),
                                            ("MODELS CROSS-CHECKED", ANALYST_TERMS[13])}
+
+
+@pytest.mark.parametrize("line, term", [
+    ("run rapid-mmm-benchmark-arima on it", 0), ("run rapid-mmm report again", 1), ("install rapid-mmm[arima]", 2),
+    ("add --skip-check to it", 3), ("pip install statsmodels", 4), ("uv tool upgrade it", 4)])
+def test_the_analyst_term_check_catches_a_command_line(line, term):
+    from rapid_mmm.report.model import Report, Slide
+    plain = "Rapid MMM 0.12.4, rapid-mmm. TV -- then search; a run-in of 4 weeks; pre-test; non--linear."
+    slides = [Slide("table", "appendix", "A17 · MODEL HEALTH", "h", "r", footnotes=[f"So {line}."]),
+              Slide("table", "appendix", "A7 · X", "h", "r", data={"t": plain})]
+    assert analyst_terms_on(Report(meta={}, slides=slides)) == [
+        ("A17 · MODEL HEALTH", COMMAND_TERMS[term], f"So {line}.")]
 
 
 def test_every_grade_reason_has_client_wording_and_an_unknown_one_stops_the_report():
@@ -802,7 +820,8 @@ def test_robyns_r_hat_reads_not_applicable(reports):
     for name in ("business_c", "sample_a"):
         (a17,) = [s for s in reports[name].slides if s.kicker == "A17 · MODEL HEALTH"]
         (row,) = [r for r in a17.data["rows"] if r["cells"][0]["t"] == "Robyn"]
-        assert row["cells"][3]["t"] == "not applicable"
+        r_hat = [c["label"] for c in a17.data["columns"]].index("Max R-hat")
+        assert row["cells"][r_hat]["t"] == "not applicable"
         assert any("Robyn doesn't sample, so R-hat doesn't apply to it." in n for n in a17.footnotes)
     (a17,) = [s for s in reports["business_e"].slides if s.kicker == "A17 · MODEL HEALTH"]
     assert not any("Robyn" in n for n in a17.footnotes)

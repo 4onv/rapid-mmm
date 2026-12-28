@@ -72,9 +72,12 @@ the table above.
   weeks, the dashboard's model health tab says so. Only Robyn's search lowers the verdict.
 - **The no-media forecast.** When a models folder has a no-media benchmark
   and the model doesn't beat it, the MCP tools and a dashboard built from
-  that folder lower Healthy to Usable with caution. The report, and a
-  dashboard built from a run file, have no benchmark to read
-  ([issue 128](https://github.com/dataloton/rapid-mmm/issues/128)).
+  that folder lower Healthy to Usable with caution. So do the report and a
+  dashboard built from a run file, which read the forecast
+  [the run file names](commands.md#report), or one listed in the
+  `models.json` beside it. The report's model health slide gives each
+  model's result, or says that none was compared. The grades don't read
+  this forecast.
 - **Whether the answer is right.** A Healthy model sampled well and fits.
   How far to trust a channel's return is what the
   [evidence grades](evidence.md) are for.

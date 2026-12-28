@@ -75,6 +75,11 @@ def _join(names) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
+# Why a model that passes its own checks is held at REVIEW, for the tools,
+# the dashboard and the report.
+UNBEATEN = ("The model passed its own checks but doesn't beat a no-media forecast on "
+            "held-out weeks; see the warnings.")
+
 # ----------------------------------------------------------- benchmark
 
 @dataclass(frozen=True)
@@ -243,6 +248,12 @@ def _inside(inner: dict, outer: dict) -> bool:
     return all(any(c <= a and b <= d for c, d in outer["dates"]) for a, b in inner["dates"])
 
 
+def unbeaten(adds: list[dict]) -> list[dict]:
+    """The comparisons (``media_adds``) in which the model doesn't predict
+    better than the no-media forecast. One that couldn't be made isn't one."""
+    return [a for a in adds if a.get("comparable") and a["verdict"] != "better"]
+
+
 def health_with_benchmarks(name: str, mmm, benchmarks: dict) -> dict:
     """``mmm.model_health()`` plus "what media adds" against each benchmark.
 
@@ -254,13 +265,12 @@ def health_with_benchmarks(name: str, mmm, benchmarks: dict) -> dict:
         return out
     adds = [media_adds(name, mmm, b) for b in benchmarks.values()]
     out["what_media_adds"] = adds if len(adds) > 1 else adds[0]
-    weak = [a for a in adds if a.get("comparable") and a["verdict"] != "better"]
+    weak = unbeaten(adds)
     if weak:
         out["warnings"] = list(out.get("warnings") or []) + [a["text"] for a in weak]
         if out["verdict"] == "Healthy":
             out["verdict"] = "Usable with caution"
-            out["explanation"] = ("The model passed its own checks but doesn't beat a "
-                                  "no-media forecast on held-out weeks; see the warnings.")
+            out["explanation"] = UNBEATEN
             out |= {"status": "REVIEW", "status_summary": out["explanation"]}
     return out
 

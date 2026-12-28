@@ -14,6 +14,7 @@ from statistics import median
 
 from .. import grades as grading_words
 from .. import missing_weeks, regions
+from ..evidence import unbeaten
 from ..grades import also_limited_by
 from ..i18n import capped, formats, has, join, sentence, seq, t
 from ..known_text import known
@@ -1589,6 +1590,71 @@ def _rhat_cell(engine: str, h: dict) -> str:
     return fmt.rhat(rh) if rh is not None and math.isfinite(rh) else t("a17.undefined")
 
 
+BENCHMARK_COMMAND = "rapid-mmm-benchmark-arima --config fit_config.json --out arima"
+
+
+def _weeks_left_out(f: Facts) -> bool:
+    """Whether any model left weeks out of its fit: the forecast covers those
+    weeks, so models fitted on every week have none to compare."""
+    return any("dates" in ((f.inp.health.get(m.key) or {}).get("holdout_window") or {}) for m in f.models)
+
+
+def no_media_steps(f: Facts) -> str | None:
+    """How to compare the models with a forecast that uses no media, when none
+    is there. Printed by the report command and nowhere else: every file it
+    writes can go to a client, speaker notes included."""
+    if f.inp.benchmarks:
+        return None
+    steps = ["install rapid-mmm[arima]", f"run {BENCHMARK_COMMAND} with the models' fit config",
+             'add "benchmark": "arima" to the run file (the folder\'s path from the run file) and build the report again']
+    if not _weeks_left_out(f):
+        steps.insert(0, 'refit them with a "holdout" in their fit config, so that the last weeks are left out')
+    return ("the models weren't compared with a forecast that uses no media. To compare them: "
+            + "; ".join(f"{i}. {step}" for i, step in enumerate(steps, 1)) + ".")
+
+
+def _against_no_media(f: Facts) -> str:
+    """Whether each model predicts better than a forecast with no media
+    (``evidence.media_adds``), or that nothing says so (issue 128)."""
+    if not f.inp.benchmarks:
+        return seq(t("a17.media_none", n=len(f.models)),
+                   "" if _weeks_left_out(f) else t("a17.media_none_refit", n=len(f.models)))
+    said, better, apart, favoured, rough = [], [], [], [], False
+    for m in f.models:
+        adds = [a for a in f.inp.media_adds[m.key] if a.get("comparable")]
+        for a in unbeaten(adds):
+            said.append(t("a17.media_same" if a["verdict"] == "about the same" else "a17.media_worse",
+                          model=_ename(m), error=fmt.pct(a["mmm"]["mape"], 1), other=fmt.pct(a["no_media"]["mape"], 1)))
+        if not adds:
+            apart.append(_ename(m))
+        elif not unbeaten(adds):
+            better.append(_ename(m))
+        if any(a.get("holdout_clean") is False for a in adds):
+            favoured.append(_ename(m))
+        rough = rough or any("benchmark_caveat" in a for a in adds)
+    if better:
+        said.append(t("a17.media_better", models=join(better), n=len(better)))
+    if apart:
+        said.append(t("a17.media_apart", models=join(apart), n=len(apart)))
+    if favoured:
+        said.append(t("a17.media_favoured", models=join(favoured), n=len(favoured)))
+    if rough:
+        said.append(t("a17.media_rough"))
+    return seq(t("a17.media"), *said)
+
+
+def _media_cell(adds: list[dict]) -> dict:
+    """A model's result against no media, for the table: its worst one."""
+    adds = [a for a in adds if a.get("comparable")]
+    if not adds:
+        return {"t": t("a17.vs_apart")}
+    weak = unbeaten(adds)
+    if not weak:
+        return {"t": t("a17.vs_better"), "tone": "up"}
+    worse = any(a["verdict"] == "worse" for a in weak)
+    return {"t": t("a17.vs_worse" if worse else "a17.vs_same"), "tone": "down" if worse else "warn"}
+
+
 def health(f: Facts) -> Slide:
     from .. import __version__
     from ..health_rules import RHAT_PASS as PASS_R_HAT, RHAT_REVIEW as REVIEW_R_HAT, docs_url
@@ -1597,6 +1663,10 @@ def health(f: Facts) -> Slide:
             {"label": t("a17.verdict"), "w": 0.22}, {"label": t("a17.rhat"), "w": 0.12, "align": "end"},
             {"label": t("a17.divergences"), "w": 0.12, "align": "end"},
             {"label": t("a17.roi"), "w": 0.22, "align": "end"}]
+    if inp.benchmarks:
+        for col, w in zip(cols, (0.18, 0.10, 0.18, 0.11, 0.11, 0.17)):
+            col["w"] = w
+        cols.insert(3, {"label": t("a17.vs"), "w": 0.15})
     rows = []
     for m in f.models:
         h = inp.health.get(m.key) or {}
@@ -1617,6 +1687,9 @@ def health(f: Facts) -> Slide:
              else t("a17.no_diagnostics")},
             {"t": _rhat_cell(lo["engine"], h)},
             {"t": str(h.get("divergences", "–"))}, {"t": t("a17.left_out")}]})
+    if inp.benchmarks:
+        for m, row in zip([*f.models, *inp.left_out_health], rows):
+            row["cells"].insert(3, {"t": "–"} if row.get("muted") else _media_cell(inp.media_adds[m.key]))
     n_ok = len(f.models)
     n_out = sum(lo.get("status", "FAIL") == "FAIL" for lo in inp.left_out_health.values())
     n_unknown = len(inp.left_out_health) - n_out
@@ -1635,7 +1708,8 @@ def health(f: Facts) -> Slide:
                  data={"columns": cols, "rows": rows,
                        "foot_link": {"t": t("a17.definition", version=__version__), "href": docs_url()}},
                  footnotes=[seq(t("a17.footnote", **{"pass": fmt.index(PASS_R_HAT, 2)},
-                                  review=fmt.index(REVIEW_R_HAT, 2)), t("a17.robyn") if robyn_shown else "")]
+                                  review=fmt.index(REVIEW_R_HAT, 2)), t("a17.robyn") if robyn_shown else ""),
+                            _against_no_media(f)]
                  + ([t("a17.regions")] if any(regions.failed(lo["health"]) for lo in inp.left_out_health.values())
                     else [])
                  + ([t("a17.weeks", models=join(short), n=len(short))] if short else [])
@@ -1740,6 +1814,8 @@ def build(f: Facts) -> tuple[list[Slide], list[str]]:
     add(register(f), "register")
     add(data_checks(f), "data_checks")
     add(health(f), "health")
+    if steps := no_media_steps(f):
+        notes.append(steps)
     add(data_overview(f), "data_overview")
     add(glossary(f), "glossary")
     return out, notes

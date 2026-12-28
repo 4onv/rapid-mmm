@@ -37,6 +37,23 @@ was checked by putting the leak back (see
 [holdout-leakage.md](holdout-leakage.md#a-perturbation-test-must-be-able-to-fail)).
 Before trusting a new test, make it fail once.
 
+## Mutation checks run in a copy
+
+*2026-12-28, v0.12.4.* A mutation check breaks one line, runs the tests and
+puts the line back. I ran them on the working files for
+[issue 128](https://github.com/dataloton/rapid-mmm/issues/128) and stopped one
+partway, so its line never came back: `if False:` stood where the report names
+the models a comparison favours. `git status` listed the file as changed, as
+it already was. The next snapshot of sample A was made without that sentence.
+Two other tests failed on it, or it would have been committed.
+
+- Copy the files to a scratch folder and break them there. Stopping the run
+  then leaves the real files alone.
+- Run the tests in the copy unbroken first, and check that Python imports the
+  copy's code and not the installed package.
+- Before a commit, read the diff hunk by hunk. Read a regenerated snapshot's
+  diff too, since it repeats whatever the code did.
+
 ## Slow real fits are opt-in
 
 *2026-12-06, v0.7.* `tests/conftest.py` skips tests marked `robyn`,

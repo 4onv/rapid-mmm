@@ -1210,7 +1210,7 @@ def synthetic_flag(run: dict) -> dict | None:
 
 
 def load_run(path: str | Path) -> Run:
-    from .report.data import read_json as _read, refuse_truth, run_notes, run_translations
+    from .report.data import read_json as _read, refuse_truth, run_benchmarks, run_notes, run_translations
 
     path = Path(path)
     root = path.parent
@@ -1228,6 +1228,7 @@ def load_run(path: str | Path) -> Run:
     exps = ([read_json(p) for p in sorted((root / run["experiments"]).glob("*.json"))]
             if run.get("experiments") else [])
     models = ModelSet.load(folders)
+    models = ModelSet(models.models, {**models.evidence, **run_benchmarks(run, root, "the dashboard")})
     regions.check_labels(run.get("region_labels"), regions.of_models(models.models.values()))
     return Run(models, model_names(engines),
                engines=engines, translations=run_translations(run),

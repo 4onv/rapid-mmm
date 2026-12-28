@@ -49,7 +49,8 @@ the last date:
 It writes `model_info.json` (`"kind": "benchmark"`, both orders, AIC, train
 and test fit, the holdout window) and `holdout_forecast.csv` (`date, actual,
 forecast, lower, upper`, and `*_arima` columns for the secondary line). Add
-the folder to `models.json`. A real run on the test data in
+the folder to `models.json`, or name it as `"benchmark"` in the
+[report's run file](commands.md#report). A real run on the test data in
 [`tests/fit_data.py`](../tests/fit_data.py) (52 weeks, 8 held out, a price
 control), about 15 seconds:
 
