@@ -319,6 +319,9 @@ the package instead, with its licence notice, before the wizard does.
 - **Cards:** processor (AVX2 yes, no or unknown), memory, disk, Python, R.
 - **Engines table:** ready or not, why, and the command that fixes it, with
   "Copy". A note says the wizard doesn't install yet.
+- **Under the table, one line for the no-media forecast:** ready, or the
+  command that adds it. `[standard]` includes it from 0.12.4. It isn't a row
+  of the table, because it doesn't count towards the two engines.
 - With fewer than two engines ready, `doctor`'s own warning about grades.
 - "Continue" works whatever the engines say, because the data can be checked
   without one. It stops only when `core_works()` is false.
@@ -446,7 +449,9 @@ availability, was fixed in 0.12.2, so it is off the list.
 
 ## Not in this slice
 
-Installing engines, fitting, Colab, Excel, several files, other factors,
+Installing engines, fitting, running the no-media forecast
+([planned for 0.13](../DECISIONS.md#013), by default), Colab, Excel, several
+files, other factors,
 public data, region and product splits, approving fixes, model settings, the
 workspace screen, AI app connection by button, dark mode, and the other nine
 languages.
@@ -472,3 +477,9 @@ Added on 2026-12-25:
 7. **Questions go to GitHub Discussions** ([section 5](#5-questions-go-to-github-discussions)).
 8. **The LinkedIn button links to**
    [my profile](https://www.linkedin.com/in/youssefhakim/).
+
+Added on 2026-12-28:
+
+9. **The system check shows whether the no-media forecast is ready**, apart
+   from the engines, since `[standard]` now includes it
+   ([decision](../DECISIONS.md#the-no-media-forecast-is-in-the-default-install-2026-12-28)).

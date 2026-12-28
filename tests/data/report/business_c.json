@@ -12816,6 +12816,6 @@
   "vendors: left out (its input isn't in the run file).",
   "creative_spend: left out (its input isn't in the run file).",
   "register: left out (its input isn't in the run file).",
-  "the models weren't compared with a forecast that uses no media. To compare them: 1. refit them with a \"holdout\" in their fit config, so that the last weeks are left out; 2. install rapid-mmm[arima]; 3. run rapid-mmm-benchmark-arima --config fit_config.json --out arima with the models' fit config; 4. add \"benchmark\": \"arima\" to the run file (the folder's path from the run file) and build the report again."
+  "the models weren't compared with a forecast that uses no media. To compare them: 1. refit them with a \"holdout\" in their fit config, so that the last weeks are left out; 2. have the [arima] extra, which rapid-mmm[standard] includes (rapid-mmm doctor says whether it's there, and how to add it); 3. run rapid-mmm-benchmark-arima --config fit_config.json --out arima with the models' fit config; 4. add \"benchmark\": \"arima\" to the run file (the folder's path from the run file) and build the report again."
  ]
 }

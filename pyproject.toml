@@ -84,10 +84,11 @@ causalpy = ["causalpy>=0.9,<0.10; python_version < '3.15'", "numpy<2.4; python_v
 report = ["reportlab>=4.2", "pypdf>=5", "fonttools>=4.47", "python-pptx>=1.0", "pandas>=2", "scipy>=1.11"]
 # The README's default (decision 2026-12-24): hb and PyMC-Marketing, the two
 # engines that need only Python, so their agreement can be checked, with the
-# data check, the grades and the report. Not called "all": Meridian and
+# no-media forecast they are compared with (decision 2026-12-28), the data
+# check, the grades and the report. Not called "all": Meridian and
 # CausalPy can't share an environment with PyMC-Marketing, so nothing can
 # hold every engine. rapid-mmm setup meridian makes Meridian's own.
-standard = ["rapid-mmm[diagnose,hb,pymc,report]"]
+standard = ["rapid-mmm[arima,diagnose,hb,pymc,report]"]
 
 [project.scripts]
 # Every command goes through rapid_mmm.commands: it checks the extra the

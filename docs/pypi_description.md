@@ -29,8 +29,8 @@ rapid-mmm start
 rapid-mmm connect claude-desktop
 ```
 
-`[standard]` brings two engines (hb and PyMC-Marketing) and the client
-report. Fitting needs 8 GB of memory at least; 16 GB is recommended. To
+`[standard]` brings two engines (hb and PyMC-Marketing), the no-media
+forecast to compare them with, and the client report. Fitting needs 8 GB of memory at least; 16 GB is recommended. To
 add Google Meridian, run `rapid-mmm setup meridian`.
 
 `doctor` says what is installed and what this computer can't run, `start`

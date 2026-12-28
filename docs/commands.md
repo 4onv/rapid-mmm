@@ -484,7 +484,7 @@ it replaces:
 ```
 
 `"benchmark"` names the folder that `rapid-mmm-benchmark-arima` wrote, as a
-path from the run file:
+path from the run file. `[standard]` includes what that command needs:
 
 ```json
 "benchmark": "arima"

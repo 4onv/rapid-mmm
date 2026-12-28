@@ -1643,6 +1643,19 @@ environment: `rapid-mmm setup meridian`, or the commands for CausalPy,
 which setup doesn't make. When a default changes, run every message that
 builds an install command from it.
 
+## An install that names one extra drops the others
+
+*2026-12-28 · v0.12.4.* The steps `rapid-mmm report` prints for the no-media
+comparison began with "install rapid-mmm[arima]". A uv tool keeps only the
+extras its latest install names, so someone on `[standard]` who ran
+`uv tool install "rapid-mmm[arima]"` would have lost hb and PyMC-Marketing.
+`errors.install_command` already handles this, by adding the extra to those
+the install has, but the step was written by hand.
+
+A text that can't call `errors.install_command` (the report's notes are saved
+with its data, and must read the same on every computer) names the extra and
+sends the reader to `rapid-mmm doctor`, which prints the right command.
+
 ## Untracking a file deletes it in every other checkout
 
 *2026-12-25 · v0.12.2.* `git rm --cached` takes a file out of the index

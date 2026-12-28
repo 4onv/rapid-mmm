@@ -20,7 +20,7 @@ means just that: it may work, and I haven't tried it. Checked 2026-12-24.
   later, on any recent Windows, macOS or Linux computer.
 - **To fit models: set up two engines.** hb and PyMC-Marketing are the
   simplest pair, because they need only Python. One install brings both,
-  with the report:
+  with the report and the [no-media forecast](#the-no-media-forecast):
 
   ```powershell
   uv tool install --python 3.13 "rapid-mmm[standard]"
@@ -180,6 +180,8 @@ includes Rapid MMM itself:
 
 The Robyn figure is the laptop's existing install, so its packages may
 include some that Robyn doesn't need. The times depend on your connection.
+The [no-media forecast](#the-no-media-forecast) adds 43 MB and 14 seconds
+to hb and PyMC-Marketing (measured 2026-12-28).
 
 **Your work.** The sample businesses, with their data, model exports and
 reports, take 6 MB (business F) to 37 MB (business D). A **saved PyMC-Marketing
@@ -320,6 +322,21 @@ Rscript --version
 ```
 
 If that fails, install R from CRAN, or set `RSCRIPT` to the full path.
+
+### The no-media forecast
+
+[`rapid-mmm-benchmark-arima`](evidence.md#no-media-benchmark-arima) makes a
+forecast without media, which shows whether a model predicts better than
+one. It isn't an engine, and doesn't count towards the two. From 0.12.4
+`[standard]` includes it. In any other install, `rapid-mmm doctor` lists it
+under "Other extras" with the command that adds it. Use that command: with
+uv, `rapid-mmm[arima]` alone would replace the extras you already have.
+
+On Python 3.12 to 3.15 it changes no version that `[standard]` already
+installs, on Windows, Linux or a Mac. An Intel Mac still can't install
+`[standard]` from ready-made packages on Python 3.14, because numba has none
+for it, with or without the forecast (package lists compared 2026-12-28,
+nothing installed on a Mac).
 
 ### Reports and the dashboard
 
