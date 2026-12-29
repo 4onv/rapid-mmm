@@ -72,7 +72,10 @@ declare it under `diagnosis.monthly`.
 | `tv_spend`, `search_spend`, `social_spend` | Spend in the week, one column per channel, in the config's `currency`. Zero when off air; never blank. |
 
 Name the columns as you like. The config's `channel_columns` maps each one
-to a channel; several columns mapped to one channel are summed into it.
+to a channel. Give each column its own channel name: no engine fits a channel
+with several columns under `channel_columns`. If a channel's spend is split
+over several, add them into one column in the file, or keep them as separate
+channels. A channel can't have the same name as a control.
 A competitor's spend isn't your media: put it in `control_columns`.
 
 **What `diagnose_data` checks:**

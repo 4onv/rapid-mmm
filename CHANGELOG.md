@@ -16,6 +16,35 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
+- **A Robyn model could lose part of a channel's spend and return, and needs
+  fitting again** ([issue 136](https://github.com/dataloton/rapid-mmm/issues/136)).
+  This affects 0.6.0 to 0.12.3, and only a config that gives several columns
+  one channel name, such as
+  `"channel_columns": {"tv_brand": "tv", "tv_retail": "tv"}`. The report, the
+  dashboard and every tool then showed the last column's figures as the whole
+  channel's.
+
+  After upgrading, an export like that no longer loads, and neither does any
+  other model in its folder. The message names the channel and the export:
+  - Give each column its own channel name in the config, or add the columns
+    into one in the file. Then fit the model again. Exporting the old model
+    again doesn't correct it.
+  - To load the other models meanwhile, take the export out of `models.json`.
+  - If you graded the model or compared it with others, do that again after
+    the new fit.
+
+  A Robyn fit now refuses such a config before it starts.
+- **A channel and a control with the same name get a clear message**
+  ([issue 137](https://github.com/dataloton/rapid-mmm/issues/137)). A
+  `promo_spend` column beside a `promo` flag was enough to stop `init`,
+  `check` and the PyMC-Marketing fit with a Python error, since `init` names
+  that channel `promo`. They now say to rename the channel, and how.
+  hb and Robyn accepted such a config in 0.12.3, and now stop with the same
+  message. A test registered under the old name isn't used to calibrate the
+  renamed channel.
+- **PyMC-Marketing reads a file with an unused column named like a channel.**
+  With that `promo` flag in the file and not in the config, its fit stopped
+  with the same Python error.
 - **A weekly file with rows missing is no longer fitted** ([issue 120](https://github.com/dataloton/rapid-mmm/issues/120)). With 10
   region-weeks missing from business F, Robyn read 674.2M of revenue where
   the whole file has 681.9M, and PyMC-Marketing fitted the holes as weeks
@@ -132,6 +161,8 @@ have the details. All data in the repo is synthetic.
 - **`rapid-mmm schedule add --skip-check` takes a reason too,** and gives it
   to every fit. A schedule set up with the old flag stops before fitting and
   says how to set it up again with a reason.
+- **Empty and negative values are counted in rows.** "TV (3: 2 in column tv_a,
+  2 in column tv_b)" now reads "TV (2 rows in column tv_a, 2 in column tv_b)".
 - **`--strict-data`** is no longer needed to stop a fit. It still writes the
   whole check to `diagnosis.json`.
 - **The ARIMA benchmark runs on a config with no holdout,** as `init` writes

@@ -262,9 +262,15 @@ read as a week of low TV spend.
 
 Now (2026-12-14, v0.12) the columns are added with `skipna=False`: the
 channel is empty wherever any of its columns is, and `structure.values`
-blocks. The finding names the column ("TV (2: 2 in column tv_promo)") and
+blocks. The finding names the column ("TV (2 rows in column tv_promo)") and
 `details.empty_columns` holds the counts per column, because the summed
 channel's name isn't a column in the reader's file. Nothing is filled in.
+
+*2026-12-29, v0.12.4:* the finding read "TV (2: 2 in column tv_promo)", with
+the channel's rows and then each column's. It now gives each column's rows
+and no total, because one row can be empty in two columns and the counts
+then don't add up. So every column has to be counted, one with the channel's
+own name too: it used to be left out.
 
 This covers the data check only. Each engine reads the columns its own
 way; a fit run with strict data mode is stopped by this check first.

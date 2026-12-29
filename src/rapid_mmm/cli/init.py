@@ -55,7 +55,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from .. import column_hints, competitors, derived_data, errors, number_columns, outcomes
+from .. import column_hints, competitors, data_file, derived_data, errors, number_columns, outcomes
 from ..errors import UserFileNotFoundError, UserValueError
 from ..i18n import LANGUAGES, resolve
 from ..textfiles import write_text
@@ -247,7 +247,7 @@ def check_roles(path: Path, columns: list[str], roles: dict) -> dict:
             both = flag if seen[column] == flag else f"{seen[column]} and {flag}"
             raise UserValueError(
                 what=f"the column {column!r} is given two roles ({both}).",
-                why="each column plays one part in the model: date, outcome, region, population, a channel or a control.",
+                why=data_file.ONE_ROLE,
                 next_step="give each column one role.")
         seen[column] = flag
     names: dict[str, str] = {}
@@ -258,6 +258,14 @@ def check_roles(path: Path, columns: list[str], roles: dict) -> dict:
                 why="each channel needs its own name; the tools ask for a channel by it.",
                 next_step=f"rename one, e.g. --channels {names[name]}={name} {column}={name}_2.")
         names[name] = column
+    for name, column in names.items():
+        if name in controls:
+            from .connect import shell_word
+
+            renamed = f"{column}={data_file.free_name(name, {*names, *columns})}"
+            raise UserValueError(
+                what=data_file.shared_name(name, [column]), why=data_file.OWN_NAME,
+                next_step=f"rename the channel, e.g. --channels {shell_word(renamed)}.")
     return {"date": roles["date"], "outcome": roles["outcome"], "geo": roles.get("geo") or None,
             "population": roles.get("population") or None, "channels": channels, "controls": controls}
 

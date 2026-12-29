@@ -712,6 +712,9 @@ def write_export(export: dict, out_dir: str | Path,
     ``interactions`` is read before anything is written, and a failure after
     that puts the folder's files back as they were (``restored_on_failure``).
     """
+    from .results import one_row_each
+
+    one_row_each(export["channel_summary"], out_dir)
     info = dict(export["model_info"])
     supplied = None
     if interactions and not export.get("interactions"):

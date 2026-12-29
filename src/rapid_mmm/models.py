@@ -29,7 +29,7 @@ from pathlib import Path
 
 from .errors import UserFacingError, UserFileNotFoundError, UserKeyError, UserValueError
 from .evidence import Benchmark, MTAEvidence, folder_kind, health_with_benchmarks
-from .results import MMMResults
+from .results import MMMResults, RepeatedChannel
 
 PACKAGED_SAMPLES = Path(__file__).resolve().parent / "sample_data"
 
@@ -64,6 +64,18 @@ def is_packaged_samples(folder: str | Path) -> bool:
         return False
 
 
+class Listed(dict):
+    """{model name: folder}, and what lists them, for a message that says
+    where to take one out."""
+
+    def __init__(self, folders: Mapping[str, Path], where: str):
+        super().__init__(folders)
+        self.where = where
+
+
+SETTING = "the models setting (MMM_MODELS, or the dashboard's --models)"
+
+
 def read_models_json(path: str | Path) -> dict[str, Path]:
     path = Path(path)
     mapping = json.loads(path.read_text(encoding="utf-8"))
@@ -74,7 +86,7 @@ def read_models_json(path: str | Path) -> dict[str, Path]:
                 '{"meridian": "meridian_sample"}.',
             next_step=("write one \"name\": \"folder\" pair per model, with each folder relative to "
                        f"{path.name}; the first model listed is the default."))
-    return {str(name): path.parent / folder for name, folder in mapping.items()}
+    return Listed({str(name): path.parent / folder for name, folder in mapping.items()}, path.name)
 
 
 def parse_models_spec(spec: str) -> dict[str, Path]:
@@ -105,7 +117,7 @@ def parse_models_spec(spec: str) -> dict[str, Path]:
             why="it must name at least one model folder.",
             next_step=("give a models.json path or name=folder pairs, or unset MMM_MODELS to use "
                        "MMM_DATA_DIR or the bundled sample models."))
-    return out
+    return Listed(out, SETTING)
 
 
 def model_folders(env: Mapping[str, str] | None = None) -> dict[str, Path]:
@@ -162,6 +174,13 @@ def _single_name(folder: Path) -> str:
     return str(info.get("model_name") or folder.name)
 
 
+def _is_mmm(folder: Path) -> bool:
+    try:
+        return folder_kind(folder) == "mmm"
+    except (OSError, ValueError):
+        return False
+
+
 class ModelSet:
     """Named model exports; the first MMM is the default.
 
@@ -191,6 +210,12 @@ class ModelSet:
                 else:
                     evidence[name] = (Benchmark if kind == "benchmark"
                                       else MTAEvidence).load(folder)
+            except RepeatedChannel as e:
+                where = getattr(folders, "where", None)
+                if not where or not any(_is_mmm(f) for n, f in folders.items() if n != name):
+                    raise
+                raise RepeatedChannel(what=e.what, why=e.why, next_step=(
+                    f"{e.next_step} To load the other models meanwhile, take {name} out of {where}.")) from None
             except FileNotFoundError as e:
                 if isinstance(e, UserFacingError):
                     raise UserFileNotFoundError(what=f"model {name!r}: {e.what}", why=e.why,

@@ -1711,6 +1711,13 @@ Always-on channels with 6 weeks of spend lost, share where a lost stretch is nam
 - **The cost:** two lost stretches are named only when one is over twice as long as the other, since each counts as a pause of the other. A second pause of 3 weeks is enough to hide a stretch of 6.
 - **What it still gets wrong:** a flighted channel on air 90% of the time has few pauses, so one often stands out. Up to 38% of those are named.
 
+### An export that lists a channel twice doesn't load (2026-12-29)
+- **Found:** Robyn models each spend column separately. With two columns under one channel name, the export had two rows for the channel, and the report, the dashboard and the tools kept the last ([issue 136](https://github.com/dataloton/rapid-mmm/issues/136)). Every version from 0.6.0 to 0.12.3 did this.
+- **Decision:** Robyn refuses the config before the fit. Loading an export with a channel twice in one region, or twice nationally, stops too, and so does writing one. The model has to be fitted again.
+- **The cost:** one such export stops every model in its folder after the upgrade. The message says how to load the others meanwhile, and the release notes say it too.
+- **With it:** a channel can't have a control's name ([issue 137](https://github.com/dataloton/rapid-mmm/issues/137)). The data check and PyMC-Marketing put both in one table and stopped with a Python error. The rule holds for every engine, since each fit runs the data check first, so hb and Robyn no longer accept such a config.
+- **Where:** `robyn_export.one_column_each`, `results.one_row_each`, `data_file.check_names`; tests `tests/test_channel_names.py`; [the learning](learnings/engines.md#two-rows-with-one-name-and-only-the-last-was-kept).
+
 ### Planned for 0.12.3 (2026-12-24, changed 2026-12-25)
 Cut on 2026-12-25 to three pull requests, in the order below, to ship by 2027-01-01. The last two stop false claims to clients, which wait only for a release that ships within 7 days ([How releases work](#how-releases-work)), and the release couldn't do that with the wizard in it. The wizard and the two slide bugs moved to [0.12.4](#planned-for-0124-2026-12-25). If 0.12.3 can't ship by then, the two fixes go out alone as a `.postN` of 0.12.2.
 
