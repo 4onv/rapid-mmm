@@ -210,6 +210,11 @@ have the details. All data in the repo is synthetic.
   A fit prints the first of these too and goes on, and a scheduled refresh
   writes it to its `summary.txt`. [The rules](docs/data_requirements.md), and
   [what they can miss](docs/commands.md#what-the-check-can-miss).
+- **`rapid-mmm init` knows common French column names,** such as `Semaine`,
+  `Région`, `Chiffre d'affaires` and `Dépenses TV`, and names that last channel
+  `TV`. If you set up such a file before, run `init` with
+  `--channels "Dépenses TV=Dépenses TV"` to keep the name your tests and earlier
+  fits use.
 
 ### Changed
 

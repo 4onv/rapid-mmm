@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -716,6 +717,44 @@ def test_suggested_roles_are_the_guesses_the_terminal_offers():
         "channels": ["tv_spend", "search_cost"], "controls": []}      # price: left for a person to say
     assert init.suggest_roles(["a", "b"]) == {
         "date": None, "outcome": None, "geo": None, "population": None, "channels": [], "controls": []}
+
+
+def test_french_names_are_suggested_too():
+    def roles(*columns):
+        return tuple(init.suggest_roles(list(columns)).values())
+    assert roles("Semaine", "Région", "Chiffre d'affaires", "Habitants", "Dépenses TV", "Dépenses réseaux sociaux",
+                 "Dépenses concurrents", "Prix") == (
+        "Semaine", "Chiffre d'affaires", "Région", "Habitants", ["Dépenses TV", "Dépenses réseaux sociaux"],
+        ["Dépenses concurrents"])
+    assert roles("DEBUT_SEMAINE", "marche", "CA_HT", "cout_tv", "radio_depenses", "concurrent_a_spend") == (
+        "DEBUT_SEMAINE", "CA_HT", "marche", None, ["cout_tv", "radio_depenses"], ["concurrent_a_spend"])
+    # Accents written as marks of their own (macOS), and a curly apostrophe.
+    apart = unicodedata.normalize("NFD", "Période")
+    assert roles(apart, "Chiffre d\u2019affaires", "Ventes") == (apart, "Chiffre d\u2019affaires", None, None, [], [])
+    # An English name comes first, and neither a rate, another cost, a total nor a plain "Dépenses" is a channel.
+    assert roles("Semaine", "week", "Ventes", "revenue", "Coût par clic", "Coût des ventes", "Coût d'acquisition",
+                 "Dépenses totales", "Total dépenses", "Dépenses média totales", "Dépenses", "Dépenses (€)",
+                 "concurrent_users") == (
+        "week", "revenue", None, None, [], [])
+    assert init.parse_channels(["Dépenses TV", "Coût-Réseaux_sociaux", "tv_dépenses", "Dépenses radio=Radio", "TV Spend"]) == {
+        "Dépenses TV": "TV", "Coût-Réseaux_sociaux": "Réseaux_sociaux", "tv_dépenses": "tv", "Dépenses radio": "Radio",
+        "TV Spend": "TV Spend"}
+
+
+def test_enter_at_every_question_sets_up_a_french_file(real_check, data, tmp_path, monkeypatch):
+    head, rest = WEEKLY.split(b"\n", 1)
+    names = {"date": "Semaine", "geo": "Région", "revenue": "Chiffre d'affaires", "tv_spend": "Dépenses TV",
+             "search_spend": "Dépenses recherche", "social_spend": "Dépenses réseaux sociaux"}
+    data.write_bytes(",".join(names.get(c, c) for c in head.decode().split(",")).encode() + b"\n" + rest)
+    monkeypatch.setattr(init, "interactive", lambda: True)
+    monkeypatch.setattr(init, "ask", lambda q: "")
+    code, said = call("init", data, "--out", tmp_path / "models")
+    assert code == 0 and "Chiffre d'affaires is read as money, from its name" in said
+    assert "Data check: The data can be modelled with caution" in said
+    hb = json.loads((tmp_path / "models" / "configs" / "hb.json").read_text(encoding="utf-8"))
+    assert (hb["date_column"], hb["target_column"], hb["geo_column"]) == ("Semaine", "Chiffre d'affaires", "Région")
+    assert hb["channel_columns"] == {"Dépenses TV": "TV", "Dépenses recherche": "recherche",
+                                     "Dépenses réseaux sociaux": "réseaux sociaux"}
 
 
 # The column names of a national retail file made with the R package

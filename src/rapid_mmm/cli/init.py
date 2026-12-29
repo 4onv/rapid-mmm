@@ -50,7 +50,9 @@ import csv
 import io
 import json
 import os
+import re
 import sys
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -76,6 +78,19 @@ GUESSES = {
     "population": ("population", "pop", "people"),
 }
 SPEND_ENDINGS = ("_spend", "_cost", "_spent")
+# The same in French, as `_plain` writes a name. Looked for after the English ones.
+FRENCH_MONEY = ("chiffre d affaires", "chiffre affaires", "ca", "ca ht", "ca ttc")
+FRENCH = {
+    "date": ("semaine", "debut de semaine", "debut semaine", "periode", "jour"),
+    "outcome": (*FRENCH_MONEY, "ventes"),
+    "geo": ("region", "marche", "province", "departement", "pays"),
+    "population": ("habitants",),
+}
+FRENCH_SPEND = {"depense", "depenses", "cout", "couts", "investissement", "investissements"}
+# After one of those words: a rate ("Coût par clic") or a cost that isn't media ("Coût des ventes").
+NO_CHANNEL = {"par", "pour", "de", "des", "du", "d", "en", "moyen", "unitaire"}
+FRENCH_TOTAL = {"total", "totale", "totales", "totaux"}          # anywhere in it: "Dépenses média totales"
+FRENCH_COMPETITOR = {"concurrent", "concurrents", "concurrence"}
 
 
 # ---------------------------------------------------------------- the CSV
@@ -117,22 +132,49 @@ def ask(question: str) -> str:
     return input(question).strip()
 
 
+def _plain(name: str) -> str:
+    """A name without accents, capitals or punctuation: Chiffre d'affaires -> chiffre d affaires."""
+    letters = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[a-z0-9]+", letters.lower()))
+
+
+def _french_channel(column: str) -> str | None:
+    """The channel a French name for spend holds: Dépenses TV -> TV, tv_depenses -> tv."""
+    for shape in (r"(?P<spend>[^\s_-]+)[\s_-]+(?P<name>.+)", r"(?P<name>.+)[\s_-]+(?P<spend>[^\s_-]+)"):
+        m = re.fullmatch(shape, column.strip())
+        words = _plain(m["name"]).split() if m and _plain(m["spend"]) in FRENCH_SPEND else []
+        if words and words[0] not in NO_CHANNEL and FRENCH_TOTAL.isdisjoint(words):
+            return m["name"]
+    return None
+
+
+def _is_spend(column: str) -> bool:
+    return column.lower().endswith(SPEND_ENDINGS) or _french_channel(column) is not None
+
+
+def _is_competitor(column: str) -> bool:
+    """The French words count only in a name for spend: concurrent_users isn't a competitor's."""
+    return competitors.is_competitor(column) or (
+        _is_spend(column) and not FRENCH_COMPETITOR.isdisjoint(_plain(column).split()))
+
+
 def _guess(role: str, columns: list[str]) -> str | None:
-    lower = {c.lower(): c for c in columns}
-    return next((lower[name] for name in GUESSES[role] if name in lower), None)
+    lower, plain = {c.lower(): c for c in columns}, {_plain(c): c for c in columns}
+    return next((found[name] for found, names in ((lower, GUESSES[role]), (plain, FRENCH[role]))
+                 for name in names if name in found), None)
 
 
 def _guess_channels(columns: list[str]) -> list[str]:
-    return [c for c in columns if c.lower().endswith(SPEND_ENDINGS) and not competitors.is_competitor(c)]
+    return [c for c in columns if _is_spend(c) and not _is_competitor(c)]
 
 
 def channel_name(column: str) -> str:
-    """tv_spend -> tv."""
+    """tv_spend -> tv, and Dépenses TV -> TV."""
     low = column.lower()
     for ending in SPEND_ENDINGS:
         if low.endswith(ending) and len(column) > len(ending):
             return column[:-len(ending)]
-    return column
+    return _french_channel(column) or column
 
 
 def parse_channels(items: list[str]) -> dict[str, str]:
@@ -153,7 +195,7 @@ def suggest_roles(columns: list[str]) -> dict:
     factors are left for a person to name."""
     return {**{role: _guess(role, columns) for role in GUESSES},
             "channels": _guess_channels(columns),
-            "controls": [c for c in columns if competitors.is_competitor(c)]}
+            "controls": [c for c in columns if _is_competitor(c)]}
 
 
 def _split(answer: str) -> list[str]:
@@ -441,7 +483,7 @@ def outcome_type(column: str, given: str | None) -> tuple[str, str]:
     if given:
         what = "money" if given == "revenue" else "a count, not money"
         return given, f"The outcome {column} is read as {what}, as --kpi-type {given} says."
-    kind = outcomes.kind(column)
+    kind = outcomes.kind(column) or ("money" if _plain(column) in FRENCH_MONEY else None)
     if kind == "count":
         return "non-revenue", (
             f"The outcome {column} is read as a count, not money, from its name, so Meridian's "

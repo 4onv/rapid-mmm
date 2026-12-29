@@ -218,6 +218,11 @@ the file's columns and asks for each role, offering its guess (Enter
 takes it), then for the language (Enter for English). Started by another
 program, it says which flags to give.
 
+It guesses from common names in English and in French, with or without accents
+and capitals: `Semaine`, `Région`, `Chiffre d'affaires`, `Dépenses TV` (channel
+`TV`). `Dépenses concurrents` is offered as a control. A name it doesn't know
+gets no guess.
+
 A column whose name says it is a competitor's (`competitor_a_spend`,
 `comp_tv_spend`, `rival_spend`) is offered as a control, never as your own
 media. If one is set as media anyway, `init` and the data check both warn.
