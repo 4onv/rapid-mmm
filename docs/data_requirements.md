@@ -78,6 +78,12 @@ over several, add them into one column in the file, or keep them as separate
 channels. A channel can't have the same name as a control.
 A competitor's spend isn't your media: put it in `control_columns`.
 
+The client report adds all the spend columns belonging to each fitted
+channel, including the `creatives.spend_columns` in an hb config. This
+keeps the weekly and annual spend figures on the same channel basis as
+the exported model's results; it does not change which configs a fitting
+engine accepts.
+
 **What `diagnose_data` checks:**
 
 - Whether a column named as a competitor's (`competitor`, `comp_`, `rival`)

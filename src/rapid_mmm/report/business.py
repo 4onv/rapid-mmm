@@ -21,7 +21,7 @@ from ..grades import (ROUTE_FLIGHTS, ROUTE_RETEST, ROUTE_TEST, ROUTE_VARIATION, 
                       identifiability_reason, one_engine_note)
 from ..i18n import capped, emphasis, formats, join, lower_name, plain, sentence, seq, t
 from . import fmt, next_test, rules
-from .data import ENGINE_COLOUR, ENGINE_LABEL, Inputs, context_columns
+from .data import ENGINE_COLOUR, ENGINE_LABEL, Inputs, channel_spend, context_columns
 from .model import Slide
 
 CORR_FLAG = 0.8      # weekly spend correlation above which channels "move together"
@@ -770,10 +770,11 @@ def _correlated_group(f: Facts):
     w, cfg = f.inp.weekly, f.inp.config
     if w is None or not cfg:
         return None
-    cols = {ch: col for col, ch in cfg["channel_columns"].items() if ch in f.channels}
-    nat = w.groupby(cfg["date_column"])[list(cols.values())].sum()
+    spend = channel_spend(w, cfg)
+    cols = [c for c in f.channels if c in spend]
+    nat = spend[cols].groupby(w[cfg["date_column"]]).sum()
     corr = nat.corr()
-    adj = {c: {d for d in cols if d != c and corr.loc[cols[c], cols[d]] > CORR_FLAG} for c in cols}
+    adj = {c: {d for d in cols if d != c and corr.loc[c, d] > CORR_FLAG} for c in cols}
     best, seen = [], set()
     for c in f.channels:
         if c in seen or not adj.get(c):
@@ -944,10 +945,9 @@ def context(f: Facts) -> Slide | None:
         return None
     measured = context_columns(inp.run)
     ctx = {k: column for k, (column, _) in measured.items()}
-    spend_cols = list(cfg["channel_columns"])
     by_year = w.groupby(yr)
     rev = by_year[cfg["target_column"]].sum()
-    own = by_year[spend_cols].sum().sum(axis=1)
+    own = channel_spend(w, cfg).groupby(yr).sum().sum(axis=1)
     panels = []
 
     def bars(title, s):
@@ -1045,14 +1045,13 @@ def investment(f: Facts) -> Slide | None:
     w, cfg, yr, years = _years(f)
     if not years:
         return None
-    col_of = {ch: col for col, ch in cfg["channel_columns"].items()}
-    tab = w.groupby(yr)[[col_of[c] for c in f.channels]].sum()
+    tab = channel_spend(w, cfg)[f.channels].groupby(yr).sum()
     last, prev = years[-1], years[-2] if len(years) > 1 else None
     tot = tab.sum(axis=1)
-    order = sorted(f.channels, key=lambda c: -float(tab.loc[last, col_of[c]]))
+    order = sorted(f.channels, key=lambda c: -float(tab.loc[last, c]))
     rows = []
     for c in order:
-        v = [float(tab.loc[y, col_of[c]]) for y in years]
+        v = [float(tab.loc[y, c]) for y in years]
         chg = (v[-1] / v[-2] - 1) if prev is not None and v[-2] else None
         rows.append({"channel": f.lab(c), "values": [fmt.compact(x) for x in v],
                      "change": [fmt.change(chg), "up" if chg >= 0 else "down"] if chg is not None else ["", None],
@@ -1063,13 +1062,13 @@ def investment(f: Facts) -> Slide | None:
                  "mix": fmt.pct(1), "total": True})
     stack = {"chart": "stacked_column_100", "x": [_yshort(y) for y in years],
              "series": [{"name": f.lab(c), "colour": CHANNEL_COLOURS[i % len(CHANNEL_COLOURS)],
-                         "values": [float(tab.loc[y, col_of[c]] / tot[y]) for y in years],
-                         "labels": [fmt.pct(float(tab.loc[y, col_of[c]] / tot[y])) for y in years]}
+                         "values": [float(tab.loc[y, c] / tot[y]) for y in years],
+                         "labels": [fmt.pct(float(tab.loc[y, c] / tot[y])) for y in years]}
                         for i, c in enumerate(order)]}
     peak = max(years, key=lambda y: float(tot[y]))
     first = years[0]
     top2 = order[:2]
-    share2 = float(sum(tab.loc[last, col_of[c]] for c in top2) / tot[last])
+    share2 = float(sum(tab.loc[last, c] for c in top2) / tot[last])
     flat = len({fmt.compact(float(tot[y])) for y in years}) == 1
     start, end = fmt.compact(float(tot[first])), fmt.compact(float(tot[last]))
     span = {"from": _yname(first), "to": _yname(last)}
