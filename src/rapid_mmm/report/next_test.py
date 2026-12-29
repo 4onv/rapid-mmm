@@ -164,7 +164,10 @@ def panel(inp, channels) -> tuple[GeoPanel | None, str]:
     cols = names.get("channel_columns") or {}
     if not isinstance(cols, dict):
         cols = {c: next((ch for ch in channels if c in (ch, f"{ch}_spend")), c) for c in cols}
-    cols = {k: v for k, v in cols.items() if v in channels and k in inp.weekly.columns}
+    from ..diagnose.checks import spend_columns
+
+    cols = {k: ch for ch, ks in spend_columns({**names, "channel_columns": cols}).items() for k in ks
+            if ch in channels and k in inp.weekly.columns}
     if set(channels) - set(cols.values()):
         return None, t("test.why.no_spend")
     try:

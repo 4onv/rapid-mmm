@@ -9,7 +9,7 @@ import pytest
 
 pd = pytest.importorskip("pandas")
 
-from rapid_mmm.report import appendix, business, fmt, scenarios
+from rapid_mmm.report import appendix, business, fmt, next_test, scenarios
 from rapid_mmm.report.data import load
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -102,3 +102,14 @@ def test_correlation_uses_channel_totals(facts):
         w[SPEND[c][-1]] = n if c == "social" else len(w) - n
     f.inp.weekly = w
     assert set(business._correlated_group(f) or []) == {"social", "tv"}
+
+
+def test_the_recommended_test_is_sized_on_every_creative(facts):
+    data, why = next_test.panel(facts.inp, facts.channels)
+    assert why == ""
+    w = facts.inp.weekly.sort_values("week")
+    totals = _totals(facts)
+    for c in facts.channels:
+        for region in data.geos:
+            rows = w.index[w["region"] == region]
+            assert data.spend[c][region] == pytest.approx(totals.loc[rows, c].tolist())
