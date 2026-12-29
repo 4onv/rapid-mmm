@@ -958,3 +958,7 @@ map's box are checked as exact sentences on business C, D and E and sample A,
 and on made-up returns for each case.
 
 Tests: `tests/test_strongest_channel.py`.
+
+## Show the scope of common channel totals
+
+*2026-12-29, Unreleased.* A comparison across healthy models must use the channels that all of them have, but their common-channel spend is not necessarily the whole business spend. A channel missing from one model is left out of both the executive spend figure and the investment table. Name the excluded channel and each model that lacks it, mark the cover count as common to all models, and explicitly label the displayed spend totals as excluding those channels. A synthetic test removes CRM from one model in business E; the warning is absent when every model has the same channels. No modelling assumption or spend calculation changes.
