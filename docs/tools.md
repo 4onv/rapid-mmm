@@ -10,7 +10,7 @@ were fitted. Every field of every answer, with its type and meaning, is in
 
 | Tool | Returns |
 | --- | --- |
-| `list_models()` | The models loaded, their kind (`mmm`, `benchmark` or `mta`), engine, period and health verdict; the first MMM is the default |
+| `list_models()` | The models loaded, their kind (`mmm`, `benchmark` or `mta`), engine, period and health verdict; the first MMM is the default. Engines set up and not fitted yet are named with their fit commands |
 | `compare_models(models?, max_change_pct?, objective?, min_prob_gain?)` | Per channel, every model's ROI, mROI and contribution with intervals and an agree / disagree / inconclusive verdict (with three or more models, pairwise verdicts and the outlier); ranking, optimiser directions, holdout fit and a summary; with evidence loaded, what media adds and the MTA cross-check, outside the verdicts |
 | `get_mta_crosscheck(method?, evidence?, models?)` | Per channel, MTA ROAS by attribution method against each MMM's ROI, the ratio, its reading and MTA's caveats; offline channels are "not measurable by MTA" |
 | `list_channels()` | The model's channel names, as a plain list in alphabetical order |

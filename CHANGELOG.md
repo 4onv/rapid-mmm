@@ -178,6 +178,12 @@ have the details. All data in the repo is synthetic.
   `--outcome` or a `--model-name`, give the same ones: without them the export
   says `revenue` and the engine's own name, and a model of orders is then read
   as one of money.
+- **Health, the dashboard and AI apps work before every engine is fitted**
+  ([issue 146](https://github.com/dataloton/rapid-mmm/issues/146)). `init` lists
+  four engines in `models.json`, and all three stopped at the first one with no
+  fit, even when others had one. They now read the models that are fitted and
+  name the others, each with its fit command. With none fitted they still stop,
+  and give a command to start with.
 
 ### Added
 

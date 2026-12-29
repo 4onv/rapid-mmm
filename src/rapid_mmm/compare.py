@@ -458,7 +458,7 @@ def compare_models(models: dict[str, MMMResults],
         raise UserValueError(
             what=f"compare_models needs at least two models; loaded: {', '.join(models) or 'none'}.",
             why="a comparison sets each model's results beside another's.",
-            next_step=("list two or more model folders in models.json (or the models setting), "
+            next_step=("list two or more fitted models in models.json (or the models setting), "
                        "or name at least two loaded models when you ask."))
     warnings: list[str] = []
     left_out = preprocessed(models)

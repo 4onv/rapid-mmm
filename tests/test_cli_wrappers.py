@@ -399,6 +399,7 @@ def test_dashboard_passes_its_arguments_to_the_builder(capsys, monkeypatch, tmp_
         page.write_text("<html>", encoding="utf-8")
         return page
     monkeypatch.setattr(wrappers, "_dashboard", lambda: build)
+    monkeypatch.setattr(wrappers, "_left_off", lambda sources: [])      # the names here are no real models
     out_dir = tmp_path / "site here"
     code, out, _ = run(capsys, "dashboard", "--models", "a=b", "--out", out_dir, "--title", "T",
                        "--link", "Business E", "business-e/", "--lang", "fr", "--langs", "en", "fr")

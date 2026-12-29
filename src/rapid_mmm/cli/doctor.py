@@ -355,6 +355,7 @@ def _models() -> dict:
     try:
         loaded = ModelSet.from_env()
         out["names"] = [*loaded.names, *loaded.evidence]
+        out["unfitted"] = loaded.unfitted
     except Exception as exc:
         problem = errors.from_exception(exc, "rapid-mmm doctor")
         if problem is None:
@@ -677,6 +678,9 @@ def render(facts: dict) -> tuple[str, list[str]]:
         n = len(m["names"])
         out.append(_line("ok", f"{m['source']} ({m['where']}): {n} model{'s' if n != 1 else ''} "
                                f"load{'s' if n == 1 else ''}: {', '.join(m['names'])}"))
+        for name, command in (m.get("unfitted") or {}).items():
+            out.append(_line("note", f"{name}: not fitted yet"))
+            out.append(_indent(f"to fit it: {command}"))
 
     configs = facts.get("configs") or []
     if configs:

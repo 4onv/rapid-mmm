@@ -66,6 +66,7 @@ DEFAULT_OUT = "rapid-mmm-models"
 POPULATION = {"kind": "add_constant_column", "column": "population", "value": 1}
 UNMARK = {"kind": "remove_byte_order_mark"}
 MARK = b"\xef\xbb\xbf"
+CANT_RUN = "  (can't run on this computer: rapid-mmm doctor says why)"
 SCRIPT = "rapid-mmm init"                 # how init's own derivation notes are told from others
 ENGINES_DOC = f"{errors.DOCS}/engines.md#all-four-engines-in-one-comparison-step-by-step"
 GUESSES = {
@@ -455,25 +456,23 @@ def outcome_type(column: str, given: str | None) -> tuple[str, str]:
         "--kpi-type non-revenue, or every return and net figure will be wrong.")
 
 
+def fit_line(engine: str, config: Path, out: Path, kpi_type: str = "revenue") -> str:
+    """One engine's fit command. For a count, the three engines that name
+    their own outcome are told the name Meridian's export gives it ("kpi"):
+    with two names, the four models' answers couldn't be compared."""
+    from .engine_setup import FIT
+    where = f"--config {_q(config)} --out {_q(out)}"
+    if engine not in FIT:                        # a config init didn't write, under a name of its own
+        return f"its engine's fit command, with {where}"
+    return f"{FIT[engine]} {where}{'' if engine == 'meridian' or kpi_type == 'revenue' else ' --outcome kpi'}"
+
+
 def fit_lines(out: Path, kpi_type: str = "revenue") -> list[str]:
     """The fit command for each engine, with the engines this computer can't
-    run marked. For a count, the three engines that name their own outcome
-    are told the name Meridian's export gives it ("kpi"): with two names,
-    the four models' answers couldn't be compared."""
+    run marked."""
     cant = errors.engines_this_python_cant_run()
-    cfg = out / "configs"
-    named = "" if kpi_type == "revenue" else " --outcome kpi"
-    commands = {
-        "meridian": f"rapid-mmm-fit --config {_q(cfg / 'meridian.json')} --out {_q(out / 'meridian')}",
-        "pymc": f"rapid-mmm-fit-pymc --config {_q(cfg / 'pymc.json')} --out {_q(out / 'pymc')}",
-        "robyn": f"rapid-mmm-fit-robyn --config {_q(cfg / 'robyn.json')} --out {_q(out / 'robyn')}",
-        "hb": f"rapid-mmm-fit-hb --config {_q(cfg / 'hb.json')} --out {_q(out / 'hb')}",
-    }
-    lines = []
-    for engine, command in commands.items():
-        note = "  (can't run on this computer: rapid-mmm doctor says why)" if engine in cant else ""
-        lines.append(f"  {engine}: {command}{'' if engine == 'meridian' else named}{note}")
-    return lines
+    return [f"  {e}: {fit_line(e, out / 'configs' / f'{e}.json', out / e, kpi_type)}{CANT_RUN if e in cant else ''}"
+            for e in ENGINES]
 
 
 @dataclass(frozen=True)

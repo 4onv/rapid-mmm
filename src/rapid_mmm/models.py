@@ -18,6 +18,9 @@ Order matters: the first MMM is the default for every tool, so a setup
 with one model behaves exactly as before. Folders of kind "benchmark"
 (rapid-mmm-benchmark-arima) or "mta" (rapid-mmm-import-mta) can be listed
 too: they load as evidence, never as models.
+
+``rapid-mmm init`` lists its four engines before any is fitted. The ones
+still to fit are named (``unfitted``) and don't stop the others.
 """
 
 from __future__ import annotations
@@ -27,7 +30,8 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
-from .errors import UserFacingError, UserFileNotFoundError, UserKeyError, UserValueError
+from .errors import (UserFacingError, UserFileNotFoundError, UserKeyError, UserValueError,
+                     engines_this_python_cant_run)
 from .evidence import Benchmark, MTAEvidence, folder_kind, health_with_benchmarks
 from .results import MMMResults, RepeatedChannel
 
@@ -66,11 +70,12 @@ def is_packaged_samples(folder: str | Path) -> bool:
 
 class Listed(dict):
     """{model name: folder}, and what lists them, for a message that says
-    where to take one out."""
+    where to take one out. ``configs``: the folder ``rapid-mmm init`` writes
+    the fit configs in, beside its models.json."""
 
-    def __init__(self, folders: Mapping[str, Path], where: str):
+    def __init__(self, folders: Mapping[str, Path], where: str, configs: Path | None = None):
         super().__init__(folders)
-        self.where = where
+        self.where, self.configs = where, configs
 
 
 SETTING = "the models setting (MMM_MODELS, or the dashboard's --models)"
@@ -86,7 +91,8 @@ def read_models_json(path: str | Path) -> dict[str, Path]:
                 '{"meridian": "meridian_sample"}.',
             next_step=("write one \"name\": \"folder\" pair per model, with each folder relative to "
                        f"{path.name}; the first model listed is the default."))
-    return Listed({str(name): path.parent / folder for name, folder in mapping.items()}, path.name)
+    return Listed({str(name): path.parent / folder for name, folder in mapping.items()}, path.name,
+                  path.parent / "configs")
 
 
 def parse_models_spec(spec: str) -> dict[str, Path]:
@@ -181,15 +187,47 @@ def _is_mmm(folder: Path) -> bool:
         return False
 
 
+def unfitted(folders: Mapping[str, Path]) -> dict[str, str]:
+    """The models listed that are still to be fitted, each with its fit
+    command: ``configs/`` beside the models.json has a config of that name,
+    and the model's folder has no export."""
+    configs = getattr(folders, "configs", None)
+    if configs is None:
+        return {}
+    config = {name: Path(configs) / f"{name}.json" for name in folders}
+    waiting = [name for name, folder in folders.items()
+               if config[name].is_file() and not (Path(folder) / "model_info.json").is_file()]
+    if not waiting:
+        return {}
+    from .cli.init import fit_line
+    try:                                     # init's fit commands follow the kind of outcome it wrote for Meridian
+        kpi_type = json.loads((Path(configs) / "meridian.json").read_text(encoding="utf-8"))["kpi_type"]
+    except (OSError, ValueError, KeyError, TypeError):
+        kpi_type = "revenue"
+    return {name: fit_line(name, config[name].resolve(), Path(folders[name]).resolve(), kpi_type)
+            for name in waiting}
+
+
+def left_out(waiting: Mapping[str, str]) -> list[str]:
+    """What a command that read the fitted models says of the others."""
+    from .cli.init import CANT_RUN
+    cant = engines_this_python_cant_run() if waiting else {}
+    return [f"{name}, not fitted yet. To fit it: {command}{CANT_RUN if name in cant else ''}"
+            for name, command in waiting.items()]
+
+
 class ModelSet:
     """Named model exports; the first MMM is the default.
 
     Folders whose model_info.json says ``"kind": "benchmark"`` or
     ``"kind": "mta"`` are evidence, not MMMs: they are listed, but channel
     tools, agreement verdicts, ranking and the optimiser never use them.
+    ``unfitted``: the models listed that had no fit when these were loaded,
+    each with its fit command.
     """
 
-    def __init__(self, models: dict[str, MMMResults], evidence: dict | None = None):
+    def __init__(self, models: dict[str, MMMResults], evidence: dict | None = None,
+                 unfitted: Mapping[str, str] | None = None):
         if not models:
             raise UserValueError(
                 what="no MMMs loaded: every folder listed is a benchmark or MTA folder.",
@@ -198,11 +236,15 @@ class ModelSet:
                            "models setting or models.json, listed first to make it the default."))
         self.models = dict(models)
         self.evidence = dict(evidence or {})
+        self.unfitted = dict(unfitted or {})
 
     @classmethod
     def load(cls, folders: dict[str, Path]) -> "ModelSet":
         models, evidence = {}, {}
+        waiting = unfitted(folders)
         for name, folder in folders.items():
+            if name in waiting:
+                continue
             try:
                 kind = folder_kind(folder)
                 if kind == "mmm":
@@ -231,7 +273,14 @@ class ModelSet:
                          "its model_info.json; folders in models.json are relative to that file."),
                     next_step=(f"fix the folder given for {name!r}, re-export the model there, or "
                                "remove it from the list.")) from None
-        return cls(models, evidence)
+        if waiting and not models:
+            cant = engines_this_python_cant_run()
+            first = next((name for name in waiting if name not in cant), next(iter(waiting)))
+            raise UserFileNotFoundError(
+                what=f"none of the models listed in {folders.where} is fitted yet: {', '.join(waiting)}.",
+                why="a fit writes each model's results to its folder, and these have a config but no results.",
+                next_step=f"fit at least one of them. For {first}: {waiting[first]}")
+        return cls(models, evidence, waiting)
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "ModelSet":
@@ -267,6 +316,12 @@ class ModelSet:
                 why="benchmark and MTA folders are evidence that MMMs are checked against.",
                 next_step=(f"see {tool} for {name!r}, or ask again with one of the MMMs: "
                            f"{', '.join(self.names)}."))
+        if name in self.unfitted:
+            raise UserValueError(
+                what=f"{name!r} isn't fitted yet, so it has no results.",
+                why="it has a config, and its folder had no results when the models were loaded.",
+                next_step=(f"ask again with one of the models loaded ({', '.join(self.names)}), or fit it, then "
+                           f"restart any app connected to rapid-mmm. To fit it: {self.unfitted[name]}"))
         try:
             return self.models[name]
         except KeyError:

@@ -284,7 +284,9 @@ rapid-mmm-models/
   should.
 - **models.json** lists the four export folders (`meridian`, `pymc`,
   `robyn`, `hb`) and keeps every entry it already has. Set
-  `MMM_DATA_DIR` to the folder once the fits are exported there.
+  `MMM_DATA_DIR` to the folder once a first fit is exported there. The
+  engines you haven't fitted yet are named, each with its fit command, and
+  don't stop the others.
 
 It refuses, writing nothing: a column that isn't in the file, one column
 in two roles, two channels with one name, a channel with a control's name,
@@ -515,6 +517,10 @@ exit status is 0 whatever the verdict.
 with `models.json`, a `models.json` file, or `name=folder` pairs. Without
 it: `MMM_MODELS`, then `MMM_DATA_DIR`, then the bundled sample.
 
+An engine that `init` set up and you haven't fitted yet doesn't stop the
+others: health ends with its name and its fit command. With none fitted, it
+stops and gives a command to start with.
+
 ## report
 
 ```powershell
@@ -593,7 +599,9 @@ The static dashboard, one page that opens from disk with no server:
 `--out`, default `site`; `--title`; `--link TEXT HREF`; `--lang`, the
 language the page opens in; `--langs`, the ones its menu offers, default
 all). Without a source
-it builds the bundled sample's page (about half a minute).
+it builds the bundled sample's page (about half a minute). It shows the
+models fitted so far, and ends with the name and the fit command of each one
+that isn't fitted yet.
 [dashboard.md](dashboard.md) describes the page.
 
 ## schedule

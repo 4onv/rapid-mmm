@@ -54,6 +54,11 @@ def _dashboard():
     return build
 
 
+def _left_off(sources: list[str | None]) -> list[str]:
+    from ..dashboard import left_off
+    return left_off(sources)
+
+
 def _serve() -> None:
     from ..server import main
     main()
@@ -124,6 +129,7 @@ def main_health(argv: list[str] | None = None) -> int:
                                     "name=folder pairs (default: MMM_MODELS / MMM_DATA_DIR / the "
                                     "bundled sample)")
     a = p.parse_args(argv)
+    from ..models import left_out
     models = _models(a.models)
     if a.model is None:
         for name in models.names:
@@ -144,7 +150,8 @@ def main_health(argv: list[str] | None = None) -> int:
         next_step = ("to see the models side by side: rapid-mmm dashboard, or ask your AI app to "
                      "compare and grade them")
     print()
-    print(end_block([], next_step, nothing="nothing: health only reads"))
+    print(end_block([], next_step, nothing="nothing: health only reads",
+                    left_out=left_out(models.unfitted) if a.model is None else None))
     return 0
 
 
@@ -260,8 +267,10 @@ def main_dashboard(argv: list[str] | None = None) -> int:
     page = _dashboard()(a.models, a.out, a.title,
                         [tuple(d) for d in a.dataset] if a.dataset else None, run=a.run,
                         links=[tuple(x) for x in a.link] if a.link else None, lang=a.lang, langs=a.langs)
+    sources = [] if a.run else [d[2] for d in a.dataset] if a.dataset else [a.models]
     print(end_block([("Dashboard", page)],
-                    f"open {Path(page).resolve()} in a browser: it is one file and needs no server."))
+                    f"open {Path(page).resolve()} in a browser: it is one file and needs no server.",
+                    left_out=_left_off(sources)))
     return 0
 
 

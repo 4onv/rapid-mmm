@@ -194,6 +194,14 @@ The server looks for models in this order:
 A setup with one model works exactly as before: tools take no `model`
 argument and answers have no `"model"` field.
 
+**An engine that isn't fitted yet doesn't stop the others.** `rapid-mmm init`
+lists all four in `models.json` before you fit any. An entry counts as not
+fitted yet when `configs/`, beside `models.json`, has a config of its name and
+its folder has no `model_info.json`. The fitted models load, and
+`rapid-mmm health`, `dashboard`, `doctor` and `list_models` name the others,
+each with its fit command. With no model fitted, or with anything else missing,
+loading stops and says so.
+
 **An export that lists a channel twice stops them all from loading.** Only one
 row per channel can be read, so part of its spend and return would be left
 out. Robyn wrote such exports up to 0.12.3 when several columns had one

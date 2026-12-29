@@ -64,6 +64,16 @@ def server_tools() -> list[str]:
     return [t.name for t in asyncio.run(server.mcp.list_tools())]
 
 
+def _one_fitted(work: Path) -> str:
+    """A models folder as init leaves it, with one of its two engines fitted."""
+    root = work / "one_fitted"
+    (root / "configs").mkdir(parents=True, exist_ok=True)
+    (root / "configs" / "pymc.json").write_text("{}", encoding="utf-8")
+    listed = {"hb": str(ROOT / "data" / "business_f" / "hb_fit"), "pymc": "pymc"}
+    (root / "models.json").write_text(json.dumps(listed), encoding="utf-8")
+    return str(root)
+
+
 def calls(work: Path) -> list[Call]:
     """The calls, in order: business F unless an env says otherwise."""
     sample_a = str(ROOT / "data")
@@ -71,6 +81,7 @@ def calls(work: Path) -> list[Call]:
     diag = str(ROOT / "data" / "business_f" / "diagnosis" / "config.json")
     return [
         Call("list_models"),
+        Call("list_models", label="with an engine set up and not fitted yet", env={"MMM_DATA_DIR": _one_fitted(work)}),
         Call("list_channels"),
         Call("get_model_summary"),
         Call("get_model_summary", {"model": "pymc_fit"}),

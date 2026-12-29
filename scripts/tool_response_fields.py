@@ -103,6 +103,7 @@ keep working; read each tool's own table.
 
 # Objects keyed by data the script can't recognise from the loaded models.
 MAPS: dict[str, str] = {
+    "list_models:[].not_fitted": "model",
     "get_run_history:models": "model_name",
     "design_experiment:reliability.separation": "model pair",
     "compare_models:channels[].pairwise": "model pair",
@@ -388,6 +389,7 @@ FIELDS: dict[str, dict[str, str]] = {
         "[].default": "True for the model the tools use when no model is named.",
         "[].channels": "The model's channels.",
         "[].geos": "The model's geos, when it has regional results.",
+        "[].not_fitted": "On the first entry only: each model set up and not fitted yet, with the command that fits it.",
     },
     "list_channels": {
         "[]": "One channel's name, exactly as other tools' `channel` and `budget` arguments take it.",

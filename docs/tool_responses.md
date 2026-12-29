@@ -106,9 +106,9 @@ keep working; read each tool's own table.
 
 ## `list_models`
 
-The models loaded (name, kind, engine, period, channels, health verdict). kind is "mmm" for a marketing mix model; "benchmark" (a no-media forecast) and "mta" (multi-touch attribution) are evidence: listed, but not usable with channel, scenario or optimiser tools and never part of compare_models' verdicts. The first MMM is the default for every tool that takes `model`. With the bundled sample, the first entry carries `sample_note`: what the sample is and how far to trust it.
+The models loaded (name, kind, engine, period, channels, health verdict). kind is "mmm" for a marketing mix model; "benchmark" (a no-media forecast) and "mta" (multi-touch attribution) are evidence: listed, but not usable with channel, scenario or optimiser tools and never part of compare_models' verdicts. The first MMM is the default for every tool that takes `model`. With the bundled sample, the first entry carries `sample_note`: what the sample is and how far to trust it. When some engines are set up and not fitted yet, the first entry carries `not_fitted`: each one's name and fit command. The server reads the models when it starts, so a later fit shows after a restart.
 
-Answer: an array ([schema](schemas/list_models.json)). Seen in: `list_models()`.
+Answer: an array ([schema](schemas/list_models.json)). Seen in: `list_models()`; `list_models()` with an engine set up and not fitted yet.
 
 | Field | Type | Always present | Meaning |
 |---|---|---|---|
@@ -127,6 +127,7 @@ Answer: an array ([schema](schemas/list_models.json)). Seen in: `list_models()`.
 | `[].uncertainty_kind` | string | yes | posterior for Bayesian draws, model_selection for Robyn's spread across its kept models. |
 | `[].calibrated_channels` | array | yes | The channels an experiment calibrated. |
 | `[].geos` | array | no | The model's geos, when it has regional results. |
+| `[].not_fitted` | object | no | On the first entry only: each model set up and not fitted yet, with the command that fits it. |
 
 ## `list_channels`
 
