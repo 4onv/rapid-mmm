@@ -286,8 +286,9 @@ rapid-mmm-models/
   `MMM_DATA_DIR` to the folder once the fits are exported there.
 
 It refuses, writing nothing: a column that isn't in the file, one column
-in two roles, two channels with one name, a file with no rows, and files
-from an earlier run when `--force` isn't given.
+in two roles, two channels with one name, a channel with a control's name,
+a file with no rows, and files from an earlier run when `--force` isn't
+given.
 
 It ends with the fit command for each engine (marking any this computer
 can't run) and the data check to run first.

@@ -25,6 +25,7 @@ from __future__ import annotations
 import csv
 import datetime
 import io
+import json
 import math
 import re
 from collections import Counter
@@ -83,6 +84,59 @@ def roles(config: Mapping) -> Roles:
     return Roles(config.get("date_column", "date"), config.get("target_column", "y"),
                  tuple(dict.fromkeys(_flat(config.get("channel_columns"), creatives))),
                  tuple(_flat(config.get("control_columns"))), config.get("geo_column"))
+
+
+ONE_ROLE = "each column plays one part in the model: date, outcome, region, population, a channel or a control."
+OWN_NAME = "channels and controls share one table, so each needs its own name."
+MERIDIAN_NAMES = ("media_to_channel", "media_spend_to_channel", "reach_to_channel", "frequency_to_channel", "rf_spend_to_channel")
+
+
+def shared_name(name: str, columns: Iterable[str]) -> str:
+    return f"{name!r} is both a channel ({', '.join(columns)}) and a control."
+
+
+def free_name(name: str, taken: Iterable[str]) -> str:
+    """A channel name to suggest instead of ``name``: promo_media, or
+    promo_media_2 where that is taken too."""
+    taken, new, n = set(taken), f"{name}_media", 1
+    while new in taken:
+        n += 1
+        new = f"{name}_media_{n}"
+    return new
+
+
+def check_names(config: Mapping) -> None:
+    """Stop when a channel has a control's name. The data check and
+    PyMC-Marketing put both in one table, where each needs its own column."""
+    coords = config.get("coord_to_columns")
+    creatives = (config.get("creatives") or {}).get("spend_columns") or {}
+    if coords:                                                      # Meridian
+        control_key, controls = "controls", _flat(coords.get("controls"))
+        named = {k: config.get(f"{k}_to_channel") or {} for k in ("media_spend", "rf_spend")}
+        spend = {k: {c: names.get(c, c) for c in _flat(coords.get(k), names)} for k, names in named.items()}
+    else:
+        control_key, controls = "control_columns", _flat(config.get("control_columns"))
+        given = config.get("channel_columns") or {}
+        spend = {"channel_columns": dict(given) if isinstance(given, Mapping) else {c: c for c in given},
+                 "creatives.spend_columns": {c: v[0] if isinstance(v, (list, tuple)) else v for c, v in creatives.items()}}
+    taken = {*controls, *(name for names in spend.values() for name in names.values())}
+    for key, names in spend.items():
+        for name in dict.fromkeys(names.values()):
+            if name not in controls:
+                continue
+            columns = [c for c, n in names.items() if n == name]
+            if name in columns:                                     # a new name wouldn't help
+                raise UserValueError(
+                    what=f"the column {name!r} is given two roles ({key} and {control_key}).",
+                    why=ONE_ROLE, next_step="give each column one role.")
+            new = free_name(name, taken)
+            pairs = creatives if key == "creatives.spend_columns" else {}      # column: [channel, creative]
+            to = {c: [new, *pairs[c][1:]] if isinstance(pairs.get(c), list) else new for c in columns}
+            example = json.dumps(to, ensure_ascii=False)[1:-1]
+            keys = [k for k in MERIDIAN_NAMES if name in (config.get(k) or {}).values()] if coords else [key]
+            listed = " and ".join([", ".join(keys[:-1]), keys[-1]] if len(keys) > 1 else keys)
+            raise UserValueError(what=shared_name(name, columns), why=OWN_NAME,
+                                 next_step=f"rename the channel in {listed}, for example {example}.")
 
 
 # ------------------------------------------------------------ the file's rows

@@ -184,7 +184,7 @@ def test_an_empty_value_in_one_column_of_a_channel_counts_as_missing(tmp_path):
     # It names the column the value is missing from, not only the channel.
     assert c["details"]["empty"] == {"tv": 2}
     assert c["details"]["empty_columns"] == {"tv": {"tv_promo": 2}}
-    assert "(2: 2 in column tv_promo)" in c["finding"]
+    assert c["finding"] == "Bad values: empty values in TV (2 rows in column tv_promo)."
 
 
 def test_empty_values_in_both_columns_of_a_row_still_count(tmp_path):
@@ -193,6 +193,25 @@ def test_empty_values_in_both_columns_of_a_row_still_count(tmp_path):
     c = by_check(diagnose(tmp_path, df, channel_columns=SPLIT))["structure.values"]
     assert c["status"] == "block" and c["details"]["empty"] == {"tv": 1}
     assert c["details"]["empty_columns"] == {"tv": {"tv_brand": 1, "tv_promo": 1}}
+    assert c["finding"] == "Bad values: empty values in TV (1 row in column tv_brand, 1 in column tv_promo)."
+
+
+def test_every_column_with_an_empty_value_is_named(tmp_path):
+    """One with the channel's own name too: the finding gives no total, so a
+    column left out would make the count too low."""
+    df = split_tv().rename(columns={"tv_brand": "tv", "social_spend": "social"})
+    df.loc[[4, 90], "tv_promo"] = np.nan
+    df.loc[7, "tv"] = np.nan
+    df.loc[[8, 9, 10], "price"] = np.nan
+    df.loc[12, "search_spend"] = np.nan
+    df.loc[[13, 14], "social"] = np.nan
+    channels = {"tv": "tv", "tv_promo": "tv", "search_spend": "search", "social": "social", "display_spend": "display"}
+    c = by_check(diagnose(tmp_path, df, channel_columns=channels))["structure.values"]
+    assert c["details"]["empty"] == {"tv": 3, "search": 1, "social": 2, "price": 3}
+    assert c["details"]["empty_columns"] == {"tv": {"tv": 1, "tv_promo": 2}, "search": {"search_spend": 1}}
+    # A channel with one column, and a control, give only the count.
+    assert c["finding"] == ("Bad values: empty values in TV (1 row in column tv, 2 in column tv_promo), "
+                            "Search (1 row), Social (2 rows), Price (3 rows).")
 
 
 def test_the_summed_channel_is_empty_where_any_part_is(tmp_path):

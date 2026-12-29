@@ -826,7 +826,12 @@ def _read_frame(config: dict):
             what="the fit config's channel_columns is missing or empty.",
             why="channel_columns must map each spend column to a channel name.",
             next_step='add it, e.g. "channel_columns": {"tv_spend": "tv"}.')
+    data_file.check_names(config)
     df = data_file.for_fit(config).frame(parse_dates=True)
+    # A column the config doesn't use can have a channel's name; the model needs one of each.
+    r = data_file.roles(config)
+    used = {r.date, r.outcome, r.region, *r.spend}      # a control can't have one: check_names
+    df = df.drop(columns=[c for c in df.columns if c in mapping.values() and c not in used])
     return df.rename(columns=mapping), list(mapping.values())
 
 

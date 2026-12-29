@@ -951,6 +951,43 @@ That is how business F's config is set, so I first thought it always did;
 
 Tests: `tests/test_missing_weeks.py`.
 
+## Two rows with one name, and only the last was kept
+
+*2026-12-29, v0.12.4* ([issue 136](https://github.com/dataloton/rapid-mmm/issues/136),
+[issue 137](https://github.com/dataloton/rapid-mmm/issues/137)). A Robyn
+config with `{"tv_brand": "tv", "tv_retail": "tv"}` gave an export with two
+`tv` rows. The loader puts the rows in a dictionary by channel, so the last
+one replaced the first. On the saved result of a real Robyn 3.12.1 run, with
+two channels given one name, 759,441 and 393,496 of spend loaded as 393,496.
+Every version from 0.6.0 to 0.12.3 did this.
+
+- **Refuse in the writer and in the reader.** The refusal before the fit stops
+  new cases. Exports already made need the loader's.
+- **Nothing in the export can correct it.** The two rows are separate
+  models of the two columns, so the model needs fitting again. An export made
+  again from the saved model is refused before it replaces any file.
+- **A bad export stops every model beside it,** so the message has to say how
+  to load the others. Where that is depends on what listed them: `models.json`
+  or the models setting. With one model there is nothing else to load, and the
+  sentence isn't there. A test follows the step and loads the others.
+- **An export by region repeats a channel once per region.** The check counts
+  a channel within each region.
+- **One table, two kinds of name.** The data check and PyMC-Marketing put
+  channels and controls in one table. `init` calls the channel `promo_spend`
+  `promo`, so a `promo` control gave two columns with that name and a
+  `TypeError`. The suggested name must be free too: with `promo_media` taken,
+  it is `promo_media_2`.
+- **A column the config doesn't use can clash as well.** PyMC-Marketing
+  renames the spend columns to the channels' names, and an unused `promo` in
+  the file made two. It is left out now. The date, region and outcome columns
+  never are, or a channel's spend could stand in for the outcome.
+- **To test what happens before sampling, stop at `pm.sample` itself.** With my
+  own step before it replaced, the fit seemed to go ahead with the wrong
+  column. PyMC-Marketing's `fit` refuses the repeated name just before it
+  samples, and on 0.12.3 every way into it did.
+
+Tests: `tests/test_channel_names.py`.
+
 ## A re-export keeps nothing from another fit
 
 v0.12 (sweep HIGH 8, 9). Re-exporting a saved model writes over an

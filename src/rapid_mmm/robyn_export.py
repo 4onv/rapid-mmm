@@ -744,11 +744,27 @@ def _write(raw: dict, job: dict, extras: dict, args) -> Path:
     return out
 
 
+def one_column_each(channel_columns: dict) -> None:
+    """Stop when a channel has several columns. Each would be exported as a
+    row of its own under one name, and only the last could be read."""
+    columns: dict[str, list[str]] = defaultdict(list)
+    for col, name in channel_columns.items():
+        columns[name].append(col)
+    for name, cols in columns.items():
+        if len(cols) > 1:
+            raise UserValueError(
+                what=f"channel {name!r} has several channel columns ({', '.join(cols)}).",
+                why="Robyn models each column separately, and the results hold one spend and one return per channel.",
+                next_step=("give each column its own channel name, or add them into one column in the file "
+                           "and use that one."))
+
+
 def fit(config: dict, model_dir: str | Path, multipliers=DEFAULT_MULTIPLIERS,
         outcome: str = "revenue", rscript: str | None = None,
         python: str | None = None) -> tuple[dict, dict, dict]:
     """Run Robyn on the config. Returns (raw, job, extras); everything is
     also saved in ``model_dir`` so rapid-mmm-export-robyn can redo the export."""
+    one_column_each(config.get("channel_columns") or {})
     model_dir = Path(model_dir)
     model_dir.mkdir(parents=True, exist_ok=True)
     rows, notes = read_national(config)

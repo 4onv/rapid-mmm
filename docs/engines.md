@@ -184,6 +184,12 @@ The server looks for models in this order:
 A setup with one model works exactly as before: tools take no `model`
 argument and answers have no `"model"` field.
 
+**An export that lists a channel twice stops them all from loading.** Only one
+row per channel can be read, so part of its spend and return would be left
+out. Robyn wrote such exports up to 0.12.3 when several columns had one
+channel name. Fit that model again with a name per column. To load the others
+meanwhile, take it out of `models.json`.
+
 **Same data, or no comparison.** When the models record a data fingerprint
 and the hashes differ, `compare_models` refuses to compare them, naming each
 model's file and hash: models fitted on different data can't agree or
@@ -539,7 +545,9 @@ it passes, so a changed API fails clearly rather than halfway through.
 [`examples/robyn_config.example.json`](../examples/robyn_config.example.json)
 reads the same CSV as the other examples. The config has the same shape as the PyMC one (`csv_path`, `date_column`,
 `target_column`, `channel_columns`, `control_columns`, `holdout`,
-`calibration`). Robyn models one national series, so a `geo_column` is summed
+`calibration`). Each spend column needs its own channel name: Robyn models
+every column separately, and the results hold one spend and one return per
+channel. Robyn models one national series, so a `geo_column` is summed
 by date, with a note in the export. `model_spec` takes Robyn's options:
 `adstock` (`geometric`, `weibull_cdf`, `weibull_pdf`), `hyperparameters`
 ranges per spend column (or `"*"` for all; sensible defaults otherwise),

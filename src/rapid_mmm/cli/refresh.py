@@ -115,12 +115,16 @@ def build_report(run_file: Path, out: Path) -> list[str]:
 
 def build_dashboard(models: dict[str, Path], run_file: Path | None, out: Path) -> None:
     from ..dashboard import build
+    from ..results import RepeatedChannel
     if run_file is not None:
         build(None, out, run=run_file)
         return
     listed = out.parent / "models.json"
     write_text(listed, json.dumps({n: str(f) for n, f in models.items()}) + "\n")
-    build(str(listed), out)
+    try:
+        build(str(listed), out)
+    except RepeatedChannel as e:            # this list isn't the reader's to change
+        raise RepeatedChannel(what=e.what, why=e.why, next_step=RepeatedChannel.REFIT) from None
 
 
 def health(out: Path) -> str:

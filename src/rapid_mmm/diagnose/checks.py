@@ -149,6 +149,7 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
     it out. A config with no geo_column is national: one row per week."""
     cfg_path = Path(config)
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    data_file.check_names(cfg)
     no_spend: list[str] = []
     kpi_kind = {"revenue": "money", "non_revenue": "count"}.get(cfg.get("kpi_type"))
     if "coord_to_columns" in cfg:                       # a Meridian config
@@ -320,17 +321,22 @@ def structure(p: Panel) -> list[dict]:
     below = {c: {m: rows for m in p.members.get(c) or [c]
                  if m in df.columns and (rows := p.own.get(m, df[m]) < 0).any()} for c in p.channels}
     neg = {c: int(np.logical_or.reduce(list(cols.values())).sum()) for c, cols in below.items() if cols}
-    below_in = {c: {m: int(rows.sum()) for m, rows in below[c].items()} for c in neg if len(p.members.get(c) or [c]) > 1}
+    below_in = {c: {m: int(rows.sum()) for m, rows in below[c].items()} for c in neg}
     bad_y, neg_y = int((df[p.outcome] <= 0).sum()), int((df[p.outcome] < 0).sum())
-    # For a channel made of several columns, which of them the values are
-    # missing from: the channel's own name isn't a column the reader has.
-    parts_of = {c: {m: int(df[m].isna().sum()) for m in p.members.get(c, [])
-                    if m != c and m in df.columns and df[m].isna().any()} for c in nan}
-    parts_of = {c: v for c, v in parts_of.items() if v}
+    # Which of a channel's columns the values are missing from: the channel's
+    # own name isn't always a column the reader has. Every column is counted,
+    # one with the channel's name too, since the finding gives no total.
+    parts_of = {c: {m: int(rows.sum()) for m in p.members.get(c) or []
+                    if m in df.columns and (rows := p.own.get(m, df[m]).isna()).any()} for c in nan}
+    parts_of = {c: v for c, v in parts_of.items() if v and list(p.members[c]) != [c]}
 
     def _where(c: str, k: int, cols: dict[str, int] | None) -> str:
-        return (f"{_label(c)} ({k}: " + ", ".join(f"{n} in column {m}" for m, n in cols.items()) + ")"
-                if cols else f"{_label(c)} ({k})")
+        if not cols or len(p.members[c]) == 1:
+            return f"{_label(c)} ({count(k, 'row')})"
+        # No total: a row can be in two of the columns, so the counts wouldn't add up to it.
+        first, *rest = cols.items()
+        return f"{_label(c)} (" + ", ".join([f"{count(first[1], 'row')} in column {first[0]}",
+                                             *(f"{n} in column {m}" for m, n in rest)]) + ")"
     if nan or neg or bad_y:
         parts = ([f"empty values in {', '.join(_where(c, k, parts_of.get(c)) for c, k in nan.items())}"] if nan else []) + \
                 ([f"negative spend in {', '.join(_where(c, k, below_in.get(c)) for c, k in neg.items())}"] if neg else []) + \

@@ -211,15 +211,17 @@ def test_the_report_checks_creative_columns_too():      # 0.12.3 left them out
 @pytest.mark.parametrize("total", ["television", "tv"])
 def test_the_report_stops_on_a_negative_figure_that_the_channels_total_hides(total):
     two, name = {"tv": total, "tv_test": total}, {"television": "Television", "tv": "TV"}[total]
-    assert f"negative spend in {name} (1: 1 in column tv_test)." in stops(channels=two, tv_test={5: -1.0})      # 1,000 - 1 is above zero
-    assert f"negative spend in {name} (1: 1 in column tv)." in stops(channels=two, tv={5: -1.0})                # 10 - 1 too
-    assert (f"negative spend in {name} (3: 2 in column tv, 2 in column tv_test)."
+    assert f"negative spend in {name} (1 row in column tv_test)." in stops(channels=two, tv_test={5: -1.0})     # 1,000 - 1 is above zero
+    assert f"negative spend in {name} (1 row in column tv)." in stops(channels=two, tv={5: -1.0})               # 10 - 1 too
+    assert (f"negative spend in {name} (2 rows in column tv, 2 in column tv_test)."
             in stops(channels=two, tv={5: -1.0, 9: -1.0}, tv_test={5: -1.0}, tv_test__B={7: -1.0}))             # one row has both
     creatives = {"tv": [total, "A"], "tv_test": [total, "B"]}
-    assert f"negative spend in {name} (1: 1 in column tv_test)." in stops(channels={"ooh": "ooh"}, creatives=creatives, tv_test__B={5: -1.0})
+    assert f"negative spend in {name} (1 row in column tv_test)." in stops(channels={"ooh": "ooh"}, creatives=creatives, tv_test__B={5: -1.0})
     zero = [{"code": "zero_outcome", "outcome": "revenue", "rows": 1}]
     assert "negative spend" in stops([zero, zero], channels=two, revenue={3: 0.0}, tv_test={5: -1.0})           # no reason gets past it
-    assert "negative spend in OOH (1)." in stops(channels={**two, "ooh": "ooh"}, ooh={5: -1.0})                 # a channel with one column reads as before
+    assert "negative spend in OOH (1 row)." in stops(channels={**two, "ooh": "ooh"}, ooh={5: -1.0})             # a channel with one column
+    assert (f"Bad values: negative spend in {name} (1 row in column tv_test), OOH (2 rows); negative revenue in 1 row."
+            in stops(channels={**two, "ooh": "ooh"}, tv_test={5: -1.0}, ooh={5: -1.0, 6: -1.0}, revenue={9: -1.0}))
 
 
 def test_models_fitted_on_different_data_are_refused(messy, tmp_path):

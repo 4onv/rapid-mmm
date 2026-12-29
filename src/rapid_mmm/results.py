@@ -35,7 +35,7 @@ import csv
 import json
 import math
 from bisect import bisect_left, bisect_right
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from functools import lru_cache, partial
 from pathlib import Path
@@ -486,6 +486,7 @@ class MMMResults:
                   for name in ("channel_summary", "response_curves", "response_curve_draws",
                                "interactions", "interaction_draws", "creative_summary",
                                "creative_attributes_effects")}
+        one_row_each(tables["channel_summary"], data_dir)
         geo_names = sorted({r.get("geo") or "" for r in tables["channel_summary"]} - {""})
         # Exports written before calibrate.stamp added them (business E's
         # calibrated Meridian fit) carry a converted ROI prior that the
@@ -2069,6 +2070,26 @@ def _read_csv(path: Path, required: bool = False) -> list[dict]:
         return []
     with path.open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+class RepeatedChannel(UserValueError):
+    """An export that lists a channel more than once. ``ModelSet.load`` adds
+    how to load the other models meanwhile."""
+
+    REFIT = "give each column its own channel name in the fit config, then fit the model again."
+
+
+def one_row_each(rows: list[dict], folder: str | Path) -> None:
+    """Stop when a channel has more than one row for the same region, or for
+    the whole: the last was kept and the others lost. Robyn wrote such exports
+    up to 0.12.3, for a channel with several columns. An export by region names
+    every channel once per region."""
+    for (_, channel), times in Counter((r.get("geo") or "", r["channel"]) for r in rows).items():
+        if times > 1:
+            raise RepeatedChannel(
+                what=f"channel {channel!r} appears {times} times in {Path(folder).resolve().name}'s results.",
+                why="only one row per channel can be read, so part of its spend and return would be left out.",
+                next_step=RepeatedChannel.REFIT)
 
 
 def _with_mean_curve(c: Channel) -> Channel:
