@@ -42,6 +42,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from . import registry
+from .geo_data import GeoPanel
 from .textfiles import write_text
 from .errors import (MissingExtra, UserFacingError, UserRuntimeError, UserValueError,
                      user_message)
@@ -417,6 +418,7 @@ def analyze(geo_spec: Mapping, base: Path, design: Mapping, start_date: str, end
     ``exclude_dates``: (first, last) date ranges the placebo readout's past
     windows must avoid, such as other tests' weeks."""
     groups = design["geos"]
+    GeoPanel.from_spec(geo_spec, Path(base))        # stops on what a design would refuse in the same file
     spec = {"csv": str((Path(base) / geo_spec["csv"]).resolve()),
             "date_column": geo_spec.get("date_column", "date"),
             "geo_column": geo_spec.get("geo_column", "geo"),

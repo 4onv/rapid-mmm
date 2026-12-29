@@ -3,6 +3,7 @@ built from what rapid_mmm_robyn.R wrote in a real Robyn 3.12.1 run (saved in
 tests/fixtures/robyn_3_12_1, paths removed)."""
 
 import csv
+import datetime
 import json
 import math
 from pathlib import Path
@@ -311,9 +312,12 @@ def test_limit_notes_read_the_selected_model_and_each_columns_own_values(tmp_pat
 def test_a_fit_lists_them_too(tmp_path, monkeypatch):
     model = _with_model(tmp_path / "m", {"tv_spend_gammas": [0.996]})
     data = tmp_path / "weekly.csv"
-    data.write_text("date,geo,revenue,tv_spend\n2025-01-06,on,1,1\n", encoding="utf-8")
+    weeks = [datetime.date(2025, 1, 6) + datetime.timedelta(weeks=k) for k in range(52)]
+    data.write_text("\n".join(["date,geo,revenue,tv_spend", *(f"{d},on,{1000 + k % 7},{100 + k % 5}"
+                                                             for k, d in enumerate(weeks))]) + "\n", encoding="utf-8")
     config = tmp_path / "fit.json"
-    config.write_text(json.dumps({"csv_path": str(data)}), encoding="utf-8")
+    config.write_text(json.dumps({"csv_path": str(data), "date_column": "date", "geo_column": "geo",
+                                  "target_column": "revenue", "channel_columns": {"tv_spend": "tv"}}), encoding="utf-8")
     monkeypatch.setattr("rapid_mmm.checkout.require_checkout", lambda *a: None)
     monkeypatch.setattr(rx, "pull_for_fit", lambda engine, config, *a: (config, {"notes": []}))
     monkeypatch.setattr(rx, "read_data", lambda config: None)

@@ -28,7 +28,7 @@ import sys
 import sysconfig
 from pathlib import Path
 
-from .. import errors
+from .. import data_check, errors
 from ..errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
 from ..textfiles import write_text
 from . import connect, refresh, schedulers
@@ -387,7 +387,7 @@ def add(argv: list[str]) -> int:
     p.add_argument("--out", default="results", metavar="FOLDER",
                    help="where report/ and dashboard/ go (default: results)")
     p.add_argument("--name", help="the schedule's name (default: this folder's name)")
-    p.add_argument("--skip-check", action="store_true", help="fit without running the data check first")
+    p.add_argument(data_check.OPTION, metavar="REASON", help=data_check.HELP + ". Every refresh gives this reason")
     p.add_argument("--print-only", action="store_true", help="show what would change and change nothing")
     p.add_argument("--yes", action="store_true", help="make the change without asking")
     a = p.parse_args(argv)
@@ -405,7 +405,10 @@ def add(argv: list[str]) -> int:
             what=f"--fit-args or --env names {', '.join(unused)}, which this refresh doesn't fit.",
             why=f"it fits: {', '.join(f['engine'] for f in fits)}.",
             next_step="leave that out, or fit the engine once first. Nothing was changed.")
+    reason = data_check.reason_of(a.skip_check)
     fits = [complete(f, envs, extra, folder, models) for f in fits]
+    if reason:              # each fit checks its own data, and saves the reason if it was needed
+        fits = [{**f, "args": [*f["args"], f"{data_check.OPTION}={reason}"]} for f in fits]
     run_file = Path(a.run).resolve() if a.run else None
     if run_file:
         check_run(run_file, fits)
@@ -422,7 +425,7 @@ def add(argv: list[str]) -> int:
             next_step="give this one its own name with --name. Nothing was changed.")
     out = Path(a.out).resolve()
     spec = {"version": 1, "name": name, "folder": str(folder), "cron": cron, "models": str(models), "fits": fits,
-            "run": str(run_file) if run_file else None, "out": str(out), "check_data": not a.skip_check,
+            "run": str(run_file) if run_file else None, "out": str(out), "check_data": not reason,
             "env": kept_settings()}
     command = [python(), "-P", "-m", schedulers.MODULE, "run", str(spec_file)]
     starts(command[0])

@@ -13,7 +13,6 @@ Standard library only.
 
 from __future__ import annotations
 
-import csv
 import datetime
 import json
 import math
@@ -23,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import number_columns, regions
+from . import data_file, number_columns, regions
 from .errors import UserFileNotFoundError, UserValueError
 
 
@@ -40,8 +39,7 @@ class GeoPanel:
              outcome_column: str = "revenue", spend_columns: Mapping[str, str] | None = None,
              ) -> "GeoPanel":
         path = Path(csv_path)
-        with open(path, newline="", encoding="utf-8-sig") as f:
-            rows = list(csv.DictReader(f))
+        rows = data_file.records(path, date_column)
         if not rows:
             raise UserValueError(
                 what=f"the geo data file {path} has no rows.",
@@ -92,6 +90,9 @@ class GeoPanel:
                     what=f"{path}: {c} isn't a finite number ({r[c]!r} for geo {r[geo_column]} on {r[date_column]}).",
                     why="outcome and spend must be ordinary numbers in every row.",
                     next_step=f"replace that value in the {c} column with a number.")
+            if v < 0:
+                problem = data_file.negative(path, c, text.strip(), row_number[id(r)], c != outcome_column)
+                raise problem
             return v
         outcome = {g: [num(cells[(g, d)], outcome_column) for d in dates] for g in geos}
         spend = {ch: {g: [num(cells[(g, d)], col) for d in dates] for g in geos}

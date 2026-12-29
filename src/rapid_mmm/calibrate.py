@@ -44,7 +44,7 @@ import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from . import registry
+from . import data_file, registry
 from .errors import UserFacingError, UserValueError
 from .textfiles import write_text
 
@@ -92,13 +92,12 @@ def data_extent(csv_path: Path, date_column: str, geo_column: str | None
     """The first and last date in the data, and its geos (None if national)."""
     lo = hi = None
     geos: set[str] = set()
-    with open(csv_path, newline="", encoding="utf-8-sig") as f:
-        for r in csv.DictReader(f):
-            d = r[date_column].strip()[:10]
-            lo = d if lo is None or d < lo else lo
-            hi = d if hi is None or d > hi else hi
-            if geo_column:
-                geos.add(r[geo_column].strip())
+    for r in data_file.records(csv_path, date_column):
+        d = r[date_column].strip()[:10]
+        lo = d if lo is None or d < lo else lo
+        hi = d if hi is None or d > hi else hi
+        if geo_column:
+            geos.add(r[geo_column].strip())
     if lo is None:
         raise UserValueError(
             what=f"{csv_path} has no rows.",

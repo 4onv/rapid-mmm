@@ -29,6 +29,7 @@ import random
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
+from . import data_file
 from .errors import UserValueError
 
 COLUMN = "aa_placebo_spend"   # never a column in any business's own data
@@ -43,7 +44,7 @@ YEAR = 365.25 / 7
 
 
 def _rows(text: str) -> tuple[list[str], list[dict]]:
-    r = csv.DictReader(io.StringIO(text, newline=""))
+    r = csv.DictReader(io.StringIO(data_file.clean("the weekly data", text), newline=""))
     return list(r.fieldnames or []), list(r)
 
 

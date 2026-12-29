@@ -21,6 +21,9 @@ from pathlib import Path
 from typing import NoReturn
 
 from .errors import UserValueError
+from .regions import READ_AS_EMPTY
+
+_NA = frozenset(code.casefold() for code in READ_AS_EMPTY)
 
 
 def is_number(value: object) -> bool:
@@ -38,6 +41,11 @@ def is_number(value: object) -> bool:
     return True
 
 
+def is_na(value: object) -> bool:
+    """Whether a cell holds a code for a missing value (NA, #N/A, null, nan), in any case."""
+    return str("" if value is None else value).strip().casefold() in _NA
+
+
 def refuse(path: str | Path, column: str, value: object, row: int | None = None) -> NoReturn:
     """Raise the three-part refusal for one bad value. ``row`` counts the header as row 1."""
     where = f" (row {row}, counting the header as row 1)" if row else ""
@@ -47,6 +55,11 @@ def refuse(path: str | Path, column: str, value: object, row: int | None = None)
             what=f"{path}: the {column} column has an empty cell{where}.",
             why="every week needs a number in the outcome, spend and control columns.",
             next_step=f"fill it in {column} (0 where nothing was spent), then run this again.")
+    if is_na(text):
+        raise UserValueError(
+            what=f"{path}: the {column} column has \"{text}\" where a number belongs{where}.",
+            why=f"{text} can mean there was none, or that nobody knows, and the two give different results.",
+            next_step="write 0 if there was none, or the real figure, then run this again.")
     raise UserValueError(
         what=f"{path}: the {column} column has a value that isn't a plain number: \"{text}\"{where}.",
         why=("the outcome, spend and control columns must hold plain numbers, and rapid-mmm doesn't guess what "

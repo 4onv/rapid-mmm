@@ -34,7 +34,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import missing_weeks, regions
+from . import data_check, data_file, regions
 from .calibrate import pull_for_fit, refuse_registered_rows, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserValueError, require_extra, user_message
@@ -990,7 +990,7 @@ MAX_SEASONAL_PAIRS = 26          # a 27th pair would repeat faster than every tw
 
 
 @contextmanager
-def seasonal_controls(config: dict):
+def seasonal_controls(config: dict, table: data_file.Table | None = None):
     """(CSV path, coord_to_columns) with the config's yearly Fourier pairs added.
 
     ``seasonal_controls: k`` adds season_sin1, season_cos1 … up to k as control
@@ -1003,46 +1003,36 @@ def seasonal_controls(config: dict):
             what=f"seasonal_controls must be a whole number from 0 to {MAX_SEASONAL_PAIRS}, got {k!r}.",
             why="it counts the yearly sine and cosine pairs added as Meridian controls.",
             next_step="set it to a number such as 2, or to 0 for none.")
-    if not k:
+    table = table or data_file.for_fit(config)
+    if not k and not table.changed:
         yield config["csv_path"], coords
         return
-    with open(config["csv_path"], encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh)
-        columns, rows = list(reader.fieldnames or []), list(reader)
     names = [f"season_{f}{i}" for i in range(1, k + 1) for f in ("sin", "cos")]
     for name in names:
-        if name in columns:
+        if name in table.header:
             raise UserValueError(
                 what=f"{config['csv_path']} already has a {name} column.",
                 why="seasonal_controls adds a column with that name.",
                 next_step="rename the column in the file, or remove seasonal_controls.")
-    if coords["time"] not in columns:
-        raise UserValueError(
-            what=f"{config['csv_path']} has no {coords['time']} column.",
-            why="seasonal_controls counts the weeks from its dates.",
-            next_step="set coord_to_columns.time to the file's date column.")
-    days = []
-    for row in rows:
-        try:
-            days.append(datetime.date.fromisoformat(row[coords["time"]] or ""))
-        except ValueError:
-            raise UserValueError(
-                what=f"{config['csv_path']} has a date that isn't YYYY-MM-DD: {row[coords['time']]!r}.",
-                why="seasonal_controls counts the weeks from the dates.",
-                next_step=f"write every {coords['time']} as YYYY-MM-DD, for example 2024-01-08.") from None
-    start = min(days, default=None)
-    for row, day in zip(rows, days):
-        angle = 2 * math.pi * (day - start).days / 7 / WEEKS_PER_YEAR
-        for i in range(1, k + 1):
-            row[f"season_sin{i}"], row[f"season_cos{i}"] = math.sin(i * angle), math.cos(i * angle)
-    out = io.StringIO(newline="")
-    w = csv.DictWriter(out, [*columns, *names], lineterminator="\n")
-    w.writeheader()
-    w.writerows(rows)
+    text = table.text
+    if k:
+        rows = [dict(r) for r in table.rows]
+        days = [datetime.date.fromisoformat(r[table.roles.date]) for r in rows]
+        start = min(days)
+        for row, day in zip(rows, days):
+            angle = 2 * math.pi * (day - start).days / 7 / WEEKS_PER_YEAR
+            for i in range(1, k + 1):
+                row[f"season_sin{i}"], row[f"season_cos{i}"] = math.sin(i * angle), math.cos(i * angle)
+        out = io.StringIO(newline="")
+        w = csv.DictWriter(out, [*table.header, *names], lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+        text = out.getvalue()
+        coords = {**coords, "controls": [*(coords.get("controls") or []), *names]}
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "with_seasonal_controls.csv"
-        write_text(path, out.getvalue())
-        yield str(path), {**coords, "controls": [*(coords.get("controls") or []), *names]}
+        path = Path(folder) / "as_read.csv"
+        write_text(path, text)
+        yield str(path), coords
 
 
 def build_model(config: dict):
@@ -1058,15 +1048,13 @@ def build_model(config: dict):
     mapping_keys = ("media_to_channel", "media_spend_to_channel", "reach_to_channel",
                     "frequency_to_channel", "rf_spend_to_channel",
                     "organic_reach_to_channel", "organic_frequency_to_channel")
-    with seasonal_controls(config) as (csv_path, coords):
+    table = data_file.for_fit(config)       # before Meridian's loader reads the file
+    with seasonal_controls(config, table) as (csv_path, coords):
         # Meridian's CsvDataLoader is pd.read_csv handed to this loader (2.2.2
         # and 2.3.0); reading the file here keeps a region coded NA (issue 109).
-        geo_column = regions.column(config)
-        in_file = regions.in_file(config["csv_path"], geo_column)
+        geo_column, in_file = regions.column(config), table.regions
         regions.check_config(config, config["csv_path"], in_file, own=["national_geo"] if len(in_file) < 2 else [])
-        df = regions.read_frame(csv_path, geo_column, name=config["csv_path"])     # an empty region stops here
-        # Meridian looks for a column called geo when none is named; national data has none.
-        missing_weeks.check_file(config["csv_path"], coords["time"], geo_column if in_file else None)
+        df = regions.read_frame(csv_path, geo_column, name=config["csv_path"])
         data = load.DataFrameDataLoader(
             df=df,
             coord_to_columns=load.CoordToColumns(**coords),
@@ -1441,16 +1429,13 @@ def main_export(argv: list[str] | None = None) -> None:
 def main_fit(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Fit Meridian from a CSV and export for rapid-mmm.")
     p.add_argument("--config", required=True, help="JSON fit config (see docs/engines.md)")
-    p.add_argument("--strict-data", action="store_true",
-                   help="diagnose the data first and refuse to fit data that is not ready")
+    data_check.add_arguments(p)
     _common_args(p)
     args = p.parse_args(argv)
     from .checkout import require_checkout
     require_checkout(args.config)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
-    if args.strict_data or config.get("data_readiness") == "strict":
-        from .diagnose import require_ready
-        require_ready(args.config, args.out, currency=getattr(args, "currency", None))
+    checked = data_check.for_command(args, config, "meridian", "rapid-mmm-fit")
     config, registry_cal = pull_for_fit("meridian", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:
         print(f"Note: {note}")
@@ -1462,6 +1447,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     stamp_spend_range(args.out, config)
     saved = save_model(mmm, args.out)
     record_fit_identity(args.out, saved, config)
+    data_check.stamp(args.out, checked)
     write_profile(args.out, config, data)
     print(f"Saved fitted model to {saved}")
     record_run(args.out, engine="meridian", config=config, action="fit")

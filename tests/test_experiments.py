@@ -290,7 +290,7 @@ def test_missing_library_gives_install_advice(tmp_path):
 
 
 ONE_TREATED = {"geos": {"treatment": ["atlantic"], "control": ["ontario", "quebec", "west"]}}
-GEO_SPEC = {"csv": "weekly.csv"}
+GEO_SPEC = {"csv": str(BUSINESS_C / "weekly.csv")}      # analyze() reads the file before any method
 
 
 def _fake_methods(monkeypatch, calls, fail=()):

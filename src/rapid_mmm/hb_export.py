@@ -49,7 +49,7 @@ import os
 from collections import defaultdict
 from pathlib import Path, PureWindowsPath
 
-from . import missing_weeks, number_columns, regions
+from . import data_check, data_file, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import (
@@ -438,55 +438,14 @@ def parse_synergy_calibration(tests: list | None, pairs: list[tuple[str, str]]) 
 def read_panel(spec: dict) -> dict:
     """The CSV as a geo x week panel of plain lists. Without a geo column,
     one geo called "national"."""
-    path = spec["csv_path"]
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        raw = list(csv.DictReader(f))
-    if not raw:
-        raise UserValueError(
-            what=f"{path} has no rows.",
-            why="the fit needs the weekly data, one row per geo and week.",
-            next_step="check csv_path points at the right file and that the file has data under its header.")
     date_col, target, geo_col = spec["date_column"], spec["target_column"], spec["geo_column"]
-    needed = [date_col, target, *spec["controls"], *spec["columns"]] + ([geo_col] if geo_col else [])
-    for col in needed:
-        if col not in raw[0]:
-            raise UserValueError(
-                what=f"{path} has no column {col!r}.",
-                why="the fit config names it as a date, target, geo, control or spend column.",
-                next_step=(f"fix the column name in the config to match the file's header "
-                           f"({', '.join(raw[0])}), or add the column to the file."))
-    if geo_col:
-        regions.check(path, geo_col, (r[geo_col] for r in raw))
-    cells: dict = {}
-    for i, r in enumerate(raw, start=2):
-        d = _parse_date(r[date_col], f"{path} line {i}")
-        g = r[geo_col] if geo_col else "national"
-        if (g, d) in cells:
-            raise UserValueError(
-                what=f"{path} line {i}: geo {g!r} and date {d} appear twice.",
-                why="the data needs one row per geo and week.",
-                next_step="remove or merge the duplicate row (sum spend if it was split).")
-        try:
-            cells[(g, d)] = {c: float(r[c]) for c in [target, *spec["controls"], *spec["columns"]]}
-        except ValueError as e:
-            raise UserValueError(
-                what=f"{path} line {i}: {e}.",
-                why="the target, control and spend columns must hold numbers.",
-                next_step=(f"fix the value on line {i}: no blanks, text or thousands "
-                           "separators (use 0 for no spend).")) from None
-        for c, v in cells[(g, d)].items():
-            if not math.isfinite(v):
-                number_columns.refuse(path, c, str(r[c]).strip(), i)
-        for c in spec["columns"]:
-            if cells[(g, d)][c] < 0:
-                raise UserValueError(
-                    what=f"{path} line {i}: negative spend in {c!r}.",
-                    why="spend can't be negative.",
-                    next_step=f"fix {c!r} on line {i} to that week's spend, 0 or more.")
+    table = data_file.read(spec["csv_path"], data_file.Roles(
+        date_col, target, tuple(spec["columns"]), tuple(spec["controls"]), geo_col))
+    cells = {(r[geo_col] if geo_col else "national", r[date_col]):
+             {c: float(r[c]) for c in [target, *spec["controls"], *spec["columns"]]} for r in table.rows}
     geos = sorted({g for g, _ in cells})
-    regions.check_config(spec, path, geos if geo_col else [], own=[] if geo_col else geos)
+    regions.check_config(spec, spec["csv_path"], geos if geo_col else [], own=[] if geo_col else geos)
     dates = sorted({d for _, d in cells})
-    missing_weeks.check_file(path, date_col, geo_col)
 
     def grid(col):
         return [[cells[(g, d)][col] for d in dates] for g in geos]
@@ -2198,8 +2157,7 @@ def main_fit(argv: list[str] | None = None) -> None:
                                             "in PyMC and export it.")
     p.add_argument("--config", required=True, help="JSON fit config (see docs/engines.md)")
     p.add_argument("--model-dir", help="where to keep the posterior (default: OUT/hb_model)")
-    p.add_argument("--strict-data", action="store_true",
-                   help="diagnose the data first and refuse to fit data that is not ready")
+    data_check.add_arguments(p)
     _common(p)
     args = p.parse_args(argv)
     # The checkout guard and the data-readiness gate need no hb packages (the
@@ -2209,9 +2167,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     require_checkout(args.config)
     cfg_path = Path(args.config)
     config = json.loads(cfg_path.read_text(encoding="utf-8"))
-    if args.strict_data or config.get("data_readiness") == "strict":
-        from .diagnose import require_ready
-        require_ready(cfg_path, args.out, currency=getattr(args, "currency", None))
+    checked = data_check.for_command(args, config, "hb", "rapid-mmm-fit-hb")
     config, registry_cal = pull_for_fit("hb", config, cfg_path, Path(args.out))
     for note in registry_cal["notes"]:
         print(f"Note: {note}")
@@ -2222,6 +2178,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     _export(model_dir, args)
     from .export_common import record_fit_identity, register_export, say
     record_fit_identity(args.out, model_dir, config)
+    data_check.stamp(args.out, checked)
     write_profile(args.out, config, data)
     print(f"Saved the posterior to {model_dir}")
     record_run(args.out, engine="hb", config=config, action="fit")

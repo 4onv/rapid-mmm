@@ -17,6 +17,7 @@ pd = pytest.importorskip("pandas")
 
 from rapid_mmm import diagnose as dg  # noqa: E402
 from rapid_mmm.diagnose import checks as ck  # noqa: E402
+from rapid_mmm.errors import UserValueError  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BD, BE = ROOT / "data" / "business_d", ROOT / "data" / "business_e"
@@ -388,7 +389,7 @@ def test_strict_hb_fit_refuses_data_that_is_not_ready(tmp_path, monkeypatch):
     df.loc[3, "tv_spend"] = -10.0
     cfg = write(tmp_path / "data", df)
     monkeypatch.setattr(hb_export, "fit", lambda *a, **k: pytest.fail("sampled data that is not ready"))
-    with pytest.raises(dg.DataNotReady):
+    with pytest.raises(UserValueError, match="the tv_spend column has negative spend: -10.0 .row 5"):
         hb_export.main_fit(["--config", str(cfg), "--out", str(tmp_path / "out"), "--strict-data"])
     saved = json.loads((tmp_path / "out" / "diagnosis.json").read_text(encoding="utf-8"))
     assert saved["verdict"] == "not ready"

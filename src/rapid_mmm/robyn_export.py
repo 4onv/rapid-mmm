@@ -41,7 +41,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path, PureWindowsPath
 
-from . import missing_weeks, number_columns, regions
+from . import data_check, data_file, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
@@ -357,34 +357,16 @@ def read_national(config: dict) -> tuple[list[dict], list[str]]:
     media = list(config["channel_columns"])
     controls = list(config.get("control_columns") or [])
     geo = config.get("geo_column")
-    # utf-8-sig, as hb reads: Excel's "CSV UTF-8" starts with a byte-order mark.
-    with path.open(newline="", encoding="utf-8-sig") as f:
-        raw = list(csv.DictReader(f))
-    if not raw:
-        raise UserValueError(
-            what=f"{path} has no rows.",
-            why="Robyn fits the weekly data in the fit config's csv_path.",
-            next_step="check that csv_path points at the weekly data file and that the file has data below its header.")
-    for col in [date_col, target, *media, *controls] + ([geo] if geo else []):
-        if col not in raw[0]:
-            raise UserValueError(
-                what=f"{path} has no column {col!r}.",
-                why="the fit config names it as the date, target, channel, control or geo column.",
-                next_step=(f"rename the column in the data to {col!r}, or change the fit config to "
-                           f"the column's name in the file (columns there: {', '.join(raw[0])})."))
-    if geo:
-        regions.check(path, geo, (r[geo] for r in raw))
+    table = data_file.for_fit(config)
     # On national data a lift test may name its region: GEO_LIFT_NOTE says how it is used.
-    regions.check_config(config if geo else {**config, "calibration": None}, path,
-                         {r[geo] for r in raw} if geo else [])
-    missing_weeks.check_file(path, date_col, geo)
+    regions.check_config(config if geo else {**config, "calibration": None}, path, table.regions)
     sums: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
     counts: dict[str, int] = defaultdict(int)
-    for n, r in enumerate(raw, start=2):        # the header is row 1
-        d = _parse_date(r[date_col], f"{path} {date_col}")
+    for r in table.rows:
+        d = r[date_col]
         counts[d] += 1
         for col in [target, *media, *controls]:
-            sums[d][col] += number_columns.number(path, col, r[col], n)
+            sums[d][col] += float(r[col])
     rows = []
     for d in sorted(sums):
         row = {date_col: d}
@@ -395,7 +377,7 @@ def read_national(config: dict) -> tuple[list[dict], list[str]]:
         rows.append(row)
     notes = []
     if geo:
-        n_geo = len({r[geo] for r in raw})
+        n_geo = len(table.regions)
         notes.append(f"Robyn models one national series: the {n_geo} geos in {geo!r} were "
                      "summed (spend and outcome) and averaged (controls) by date.")
     return rows, notes
@@ -944,11 +926,13 @@ def main_fit(argv: list[str] | None = None) -> None:
     p.add_argument("--rscript", help="path to Rscript (default: RSCRIPT, PATH, R's folder)")
     p.add_argument("--python", help="Python with nevergrad for R's reticulate "
                                     "(default: RETICULATE_PYTHON or reticulate's choice)")
+    data_check.add_arguments(p)
     _common_args(p)
     args = p.parse_args(argv)
     from .checkout import require_checkout
     require_checkout(args.config)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    checked = data_check.for_command(args, config, "robyn", "rapid-mmm-fit-robyn")
     config, registry_cal = pull_for_fit("robyn", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:
         print(f"Note: {note}")
@@ -963,6 +947,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     stamp_fingerprint(args.out, config["csv_path"])
     stamp_spend_range(args.out, config)
     record_fit_identity(args.out, model_dir, config)
+    data_check.stamp(args.out, checked)
     write_profile(args.out, config, data)
     print(f"Saved Robyn output to {model_dir}")
     record_run(args.out, engine="robyn", config=config, action="fit")

@@ -870,8 +870,8 @@ def diagnose_data(config: str, experiments: str | None = None, currency: str | N
     check gives a status (pass, warn, block, not applicable), a plain
     finding and the knowledge-base entries that explain it. Returns the
     verdict (ready, ready with caution, not ready), a short summary a
-    marketer can read, and the checks. `strict` adds whether a strict-mode
-    fit would run (`--strict-data` on the fit commands refuses "not ready").
+    marketer can read, and the checks. `strict` adds whether a fit would
+    run: every fit command makes this check first and stops on "not ready".
     `readiness` is the readiness questionnaire's file (default:
     readiness.json next to the config): brand metrics become declared
     mediators, known drivers declared drivers, dated business events and

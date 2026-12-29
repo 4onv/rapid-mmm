@@ -1,6 +1,6 @@
 # Review checklist: Français (`fr`)
 
-Written by `scripts/translations.py`; don't edit it here. 0 of 1893 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
+Written by `scripts/translations.py`; don't edit it here. 0 of 1899 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
 
 ## How to review
 
@@ -791,6 +791,7 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1893 texts are re
 | draft | `check.regions` | `` Regions `` | `` Régions `` |
 | draft | `check.weeks_per_region` | `` Weeks per region `` | `` Semaines par région `` |
 | draft | `check.weeks_in_the_data` | `` Weeks in the data `` | `` Semaines dans les données `` |
+| draft | `check.data_check` | `` Data check `` | `` Contrôle des données `` |
 | draft | `check.goodness_of_fit` | `` Goodness of fit `` | `` Qualité d'ajustement `` |
 | draft | `check.baseline` | `` Baseline `` | `` Niveau de base `` |
 | draft | `check.calibration` | `` Calibration `` | `` Calibration `` |
@@ -1165,6 +1166,11 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1893 texts are re
 | draft | `a17.footnote` | `` Standard: R-hat ≤ {pass} passes, ≤ {review} needs review, above fails, and undefined R-hat fails the convergence check; divergences in under 1% of the model's samples. A model that fails is never shown as a number, because a number on a page gets quoted. `` | `` Norme : R-hat ≤ {pass} accepté, ≤ {review} à revoir, au-dessus échec ; un R-hat indéfini échoue au contrôle de convergence ; divergences dans moins de 1 % des échantillons du modèle. Un modèle qui échoue n'est jamais présenté sous forme de chiffre, car un chiffre publié finit par être cité. `` |
 | draft | `a17.regions` | `` Regions: the model is missing a region that is in its data. Before version 0.12.3, a region coded NA was read as a blank cell. Its totals and returns are wrong until it is refitted with 0.12.3 or later. `` | `` Régions : il manque au modèle une région présente dans ses données. Avant la version 0.12.3, une région codée NA était lue comme une cellule vide. Ses totaux et ses rendements restent faux tant qu'il n'est pas réajusté avec la version 0.12.3 ou une version ultérieure. `` |
 | draft | `a17.weeks` | `` Missing weeks: {models} {n, plural, one {was} other {were}} fitted on data with rows missing for some weeks, so totals and returns may be wrong until the data are corrected and the {n, plural, one {model is} other {models are}} fitted again. `` | `` Semaines manquantes : {models} {n, plural, one {a été ajusté} other {ont été ajustés}} sur des données où il manque des lignes pour certaines semaines ; les totaux et les rendements peuvent donc être faux tant que les données ne sont pas corrigées et {n, plural, one {le modèle réajusté} other {les modèles réajustés}}. `` |
+| draft | `a17.data_check` | `` Data check: {model} was fitted although the check found a problem in its data: {problem}. Reason given: "{reason}". Read its results with caution. `` | `` Contrôle des données : {model} a été ajusté alors que le contrôle avait trouvé un problème dans ses données : {problem}. Raison donnée : « {reason} ». Lisez ses résultats avec prudence. `` |
+| draft | `a17.data_check_this` | `` This model was fitted although the check found a problem in its data: {problem}. Reason given: "{reason}". Read its results with caution. `` | `` Ce modèle a été ajusté alors que le contrôle avait trouvé un problème dans ses données : {problem}. Raison donnée : « {reason} ». Lisez ses résultats avec prudence. `` |
+| draft | `a17.data_check_history` | `` only {n, plural, one {# week} other {# weeks}} of history, too few to tell the season from media `` | `` seulement {n, plural, one {# semaine} other {# semaines}} d'historique, trop peu pour distinguer la saison de l'effet des médias `` |
+| draft | `a17.data_check_no_spend` | `` no spend in any week for {channels} `` | `` aucune dépense, quelle que soit la semaine, pour {channels} `` |
+| draft | `a17.data_check_zero` | `` {outcome} of zero in {n, plural, one {# row} other {# rows}} `` | `` {outcome} nul sur {n, plural, one {# ligne} other {# lignes}} `` |
 | draft | `a17.definition` | `` What each verdict means, in version {version}. ``<br>a link to the page that defines them | `` Ce que signifie chaque verdict, dans la version {version} (page en anglais). `` |
 | draft | `a17.media` | `` Against no media: `` | `` Face à une prévision sans médias : `` |
 | draft | `a17.media_same` | `` {model} predicts the weeks left out of the fit no better than a forecast with no media (average error {error}, against {other}), so its media effects add little to the fit. Read its returns with caution. `` | `` {model} ne prédit pas les semaines exclues de l'ajustement mieux qu'une prévision sans médias (erreur moyenne {error}, contre {other}) ; ses effets média apportent donc peu à l'ajustement. Lisez ses rendements avec prudence. `` |

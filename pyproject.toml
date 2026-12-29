@@ -45,8 +45,9 @@ Issues = "https://github.com/dataloton/rapid-mmm/issues"
 # numpy: test_shape_identification, test_carryover, test_experiments and
 # test_health import it (the server itself never does); pandas: the data
 # diagnosis tests (test_diagnose); hatchling: test_packaging lists what the
-# wheel and sdist would hold.
-dev = ["pytest>=8", "numpy", "pandas>=2", "hatchling>=1.27"]
+# wheel and sdist would hold; hypothesis: test_data_file writes odd files and
+# reads them with every engine's reader and the data check.
+dev = ["pytest>=8", "numpy", "pandas>=2", "hatchling>=1.27", "hypothesis>=6.100"]
 # Only for diagnose_data and rapid-mmm-diagnose (the data-readiness checks);
 # the server imports them inside the tool.
 diagnose = ["numpy", "pandas>=2"]
@@ -64,7 +65,8 @@ meridian = ["google-meridian[schema]>=2.0,<2.4; python_version < '3.14'"]
 pymc = ["pymc-marketing>=1.5,<2; python_version < '3.15'",
         "arviz<1.4; python_version < '3.15'", "arviz-stats<1.4; python_version < '3.15'"]
 # Robyn runs in R (install R, then Robyn from CRAN); R's reticulate needs nevergrad.
-robyn = ["nevergrad>=1.0"]
+# numpy and pandas: the data check that runs before the fit.
+robyn = ["nevergrad>=1.0", "numpy", "pandas>=2"]
 # Only for the no-media ARIMA benchmark (rapid-mmm-benchmark-arima).
 arima = ["statsmodels>=0.14"]
 # Only for rapid-mmm's own hierarchical Bayesian engine (rapid-mmm-fit-hb).

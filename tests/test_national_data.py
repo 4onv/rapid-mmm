@@ -154,10 +154,10 @@ def test_the_same_spend_every_week_doesnt_break_the_condition_number(tmp_path):
 
 
 @pytest.mark.parametrize("geo", [None, "geo"])
-def test_a_header_with_no_rows_is_not_ready_never_a_crash(tmp_path, geo):
+def test_a_header_with_no_rows_is_refused(tmp_path, geo):
     df = clean_panel() if geo else national()
-    res, _ = check(tmp_path, df.iloc[:0], geo_column=geo)
-    assert res["verdict"] == "not ready"
+    with pytest.raises(errors.UserValueError, match="weekly.csv has no rows"):
+        check(tmp_path, df.iloc[:0], geo_column=geo)
 
 
 @pytest.mark.parametrize("value, says", [("", "is empty"), ("16/01/2023", '"16/01/2023"')])

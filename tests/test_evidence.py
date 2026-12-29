@@ -422,8 +422,8 @@ def test_holdout_rules():
                                                           for m in range(1, 13)]
     w, n = ab.split_holdout({"dates": [["2026-10-01", "2026-12-01"]]}, dates)
     assert n == 21 and w == {"dates": [["2026-10-01", "2026-12-01"]]}
-    with pytest.raises(ValueError, match="needs the config's holdout"):
-        ab.split_holdout(None, dates)
+    w, n = ab.split_holdout(None, dates)           # none in the config: its own, the last 8 of 24
+    assert n == 16 and w == {"dates": [["2026-05-01", "2026-12-01"]]}
     with pytest.raises(ValueError, match="last date"):
         ab.split_holdout({"dates": [["2026-05-01", "2026-06-01"]]}, dates)
     with pytest.raises(ValueError, match="single"):

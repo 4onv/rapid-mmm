@@ -110,34 +110,14 @@ def anomaly_events(config: str | Path) -> list[dict]:
 
 
 class DataNotReady(UserFacingError, SystemExit):
-    """Strict data mode refused a fit. A SystemExit, so the fit command stops
-    with the message (exit status 1); ``code`` carries the three-part text,
-    since SystemExit's own __init__ isn't reached through UserFacingError's."""
+    """The data check stopped a fit (``data_check.before_fit``). A SystemExit,
+    so the fit command stops with the message (exit status 1); ``code``
+    carries the three-part text, since SystemExit's own __init__ isn't
+    reached through UserFacingError's."""
 
     def __init__(self, *, what: str, why: str, next_step: str):
         super().__init__(what=what, why=why, next_step=next_step)
         self.code = self.message
-
-
-def require_ready(config: str | Path, out_dir: str | Path | None = None, *,
-                  currency: str | None = None) -> dict:
-    """Strict mode for the fit commands: diagnose, write diagnosis.json to
-    ``out_dir``, and refuse (raise DataNotReady) when the verdict is "not
-    ready"."""
-    res = diagnose(config, currency=currency)
-    if out_dir:
-        Path(out_dir).mkdir(parents=True, exist_ok=True)
-        write_text(Path(out_dir) / "diagnosis.json", json.dumps(res, indent=1, default=str) + "\n")
-    if res["verdict"] == "not ready":
-        saved = f" (diagnosis.json in {out_dir} has the details)" if out_dir else ""
-        raise DataNotReady(
-            what="Strict data mode: the data are not ready to model, so the fit was not run.\n"
-                 + "\n".join(res["summary"]),
-            why=("the data checks found problems that would make the fit's results misleading "
-                 "(the verdict is \"not ready\")."),
-            next_step=(f"fix the problems listed above{saved} and run the fit again, or drop --strict-data (and \"data_readiness\": "
-                       "\"strict\" in the config) to fit anyway."))
-    return res
 
 
 def main(argv: list[str] | None = None) -> None:

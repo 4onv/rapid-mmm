@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from rapid_mmm import arima_benchmark, hb_export, missing_weeks
+from rapid_mmm import arima_benchmark, data_file, hb_export, missing_weeks
 from rapid_mmm import meridian_export as mx
 from rapid_mmm import robyn_export as rx
 from rapid_mmm.errors import MissingExtra, UserValueError
@@ -39,6 +39,10 @@ def write(path, rows):
         w.writeheader()
         w.writerows(rows)
     return path
+
+
+def check(path, date, geo=None):
+    data_file.read(path, data_file.Roles(date, "revenue" if geo else "y", (), region=geo))
 
 
 def config(name, path, **changes):
@@ -141,11 +145,12 @@ def test_national_data_is_read_and_a_gap_is_refused(tmp_path, engine):
         ENGINES[engine](write(tmp_path / "gap.csv", rows[:30] + rows[31:]), **keys)
 
 
-def test_a_regional_file_read_as_national_needs_the_same_rows_every_week(tmp_path):
-    path = write(tmp_path / "weekly.csv", [r for r in ROWS if not in_hole(r)])
-    with pytest.raises(UserValueError, match="most weeks have 12 rows, but 2023-03-13.* have a different number"):
-        robyn(path, geo_column=None)
-    assert robyn(F / "weekly.csv", geo_column=None) == pytest.approx(robyn(F / "weekly.csv"))
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_regional_file_read_as_national_is_refused(tmp_path, engine):
+    """Robyn and the benchmark used to add the regions up."""
+    with pytest.raises(UserValueError, match="2023-01-02 appears twice") as e:
+        ENGINES[engine](F / "weekly.csv", geo_column=None)
+    assert "If the file is by region, name its region column in the config" in e.value.next_step
 
 
 @pytest.mark.parametrize("engine", ENGINES)
@@ -155,14 +160,13 @@ def test_a_region_written_with_a_stray_space_is_refused(tmp_path, engine):
         ENGINES[engine](path)
 
 
-@pytest.mark.parametrize("engine", ["Robyn", "ARIMA"])
-def test_a_week_with_one_of_its_rows_missing_or_repeated_is_refused(tmp_path, engine):
-    """Two rows for each region and week (two sales channels), one absent."""
-    twice = [r for r in ROWS for _ in range(2)]
-    assert ENGINES[engine](write(tmp_path / "two.csv", twice)) == pytest.approx(2 * ENGINES[engine](F / "weekly.csv"))
+@pytest.mark.parametrize("engine", ENGINES)
+def test_repeated_region_weeks_are_refused(tmp_path, engine):
+    """Two rows for each region and week (two sales channels), which Robyn
+    and the benchmark used to add up, or one repeated."""
     first = ROWS[0]
-    for name, rows in (("absent", twice[1:]), ("repeated", [first, *ROWS])):
-        with pytest.raises(UserValueError, match=f"for {first['geo']}, but {first['date']} has a different number"):
+    for name, rows in (("two", [r for r in ROWS for _ in range(2)]), ("one", [first, *ROWS])):
+        with pytest.raises(UserValueError, match=f"geo '{first['geo']}' and date {first['date']} appear twice"):
             ENGINES[engine](write(tmp_path / f"{name}.csv", rows))
 
 
@@ -176,28 +180,25 @@ def test_a_cell_that_is_not_a_finite_number_is_refused(tmp_path, engine, value):
 
 def test_a_region_column_the_file_lacks_is_named(tmp_path):
     with pytest.raises(UserValueError, match="has no column 'region'"):
-        missing_weeks.check_file(F / "weekly.csv", "date", "region")
+        check(F / "weekly.csv", "date", "region")
     with pytest.raises(UserValueError, match="no column 'region'"):
         pymc(F / "weekly.csv", geo_column="region")
 
 
-def test_pymc_marketing_finds_missing_weeks_whatever_the_date_form(tmp_path):
-    """pandas reads dates the other engines refuse."""
-    def other(rows):
-        return [{**r, "date": "{1}/{2}/{0}".format(*r["date"].split("-"))} for r in rows]
-    assert pymc(write(tmp_path / "whole.csv", other(ROWS))) == pytest.approx(pymc(F / "weekly.csv"))
-    with pytest.raises(UserValueError, match="8 weeks missing from every region"):
-        pymc(write(tmp_path / "gap.csv", other([r for r in ROWS if r["date"] not in DATES[50:58]])))
-    with pytest.raises(UserValueError, match="10 geo-weeks are missing in on_toronto"):
-        pymc(write(tmp_path / "hole.csv", other([r for r in ROWS if not in_hole(r)])))
+@pytest.mark.parametrize("form", ["{1}/{2}/{0}", "{2}/{1}/{0}", "{0}/{1}/{2}"])
+def test_dates_in_another_form_are_refused(tmp_path, form):
+    """pandas read some of these for PyMC-Marketing, and guessed at others."""
+    rows = [{**r, "date": form.format(*r["date"].split("-"))} for r in ROWS]
+    with pytest.raises(UserValueError, match="a date that isn't written YYYY-MM-DD"):
+        pymc(write(tmp_path / "other.csv", rows))
 
 
-def test_long_dates_and_dates_with_a_time_are_told_apart(tmp_path):
-    for days in (["September 2, 2024", "September 9, 2024"], ["2024-09-02 00:00:00", "2024-09-09 00:00:00"]):
-        missing_weeks.check_file(write(tmp_path / "d.csv", [{"date": d, "y": 1} for d in days]), "date")
-    gap = write(tmp_path / "t.csv", [{"date": f"{d} 00:00:00", "y": 1} for d in DATES[:4] + DATES[5:9]])
+def test_a_gap_is_found_in_dates_with_a_midnight_time(tmp_path):
+    def file(days):
+        return write(tmp_path / "t.csv", [{"date": f"{d} 00:00:00", "y": 1} for d in days])
+    check(file(DATES[:9]), "date")
     with pytest.raises(UserValueError, match="1 week missing"):
-        missing_weeks.check_file(gap, "date")
+        check(file(DATES[:4] + DATES[5:9]), "date")
 
 
 def test_meridian_refuses_before_its_loader_reads_the_file(tmp_path, monkeypatch):
@@ -223,19 +224,22 @@ def test_meridian_refuses_before_its_loader_reads_the_file(tmp_path, monkeypatch
     with pytest.raises(UserValueError, match="8 weeks missing from every region"):
         mx.build_model({**cfg, "csv_path": str(gap)})
     whole = write(tmp_path / "national.csv", national(ROWS))
-    for path in (F / "weekly.csv", whole):                              # a whole file goes on
+    one_series = {"coord_to_columns": {k: v for k, v in cfg["coord_to_columns"].items() if k != "geo"}}
+    for c, path in ((cfg, F / "weekly.csv"), (one_series, whole)):      # a whole file goes on
         with pytest.raises(AssertionError, match="reached Meridian"):
-            mx.build_model({**cfg, "csv_path": str(path)})
+            mx.build_model({**c, "csv_path": str(path)})
+    with pytest.raises(UserValueError, match="has no column 'geo'"):    # named, so never read as national
+        mx.build_model({**cfg, "csv_path": str(whole)})
 
 
-def test_dates_that_are_not_weekly_are_left_to_the_data_check(tmp_path):
-    def file(days):
-        return write(tmp_path / "d.csv", [{"date": d, "y": 1} for d in days])
-    missing_weeks.check_file(file(["2024-01-31", "2024-02-29", "2024-03-31"]), "date")      # monthly
-    missing_weeks.check_file(file(["01/02/2024", "15/02/2024", "22/02/2024"]), "date")      # not YYYY-MM-DD
-    # A week dated a day late isn't a missing week.
-    missing_weeks.check_file(file(["2024-01-01", "2024-01-08", "2024-01-16", "2024-01-22", "2024-01-29"]), "date")
-    missing_weeks.check_file(file(["2024-01-01"]), "other")
+def test_dates_that_are_not_weekly_arent_called_missing_weeks(tmp_path):
+    def said(days):
+        with pytest.raises(UserValueError) as e:
+            check(write(tmp_path / "d.csv", [{"date": d, "y": 1} for d in days]), "date")
+        return e.value.what
+    assert "dates are not weekly" in said(["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30"])
+    assert "2024-01-16 (row 4, counting the header as row 1) is a Tuesday" in said(
+        ["2024-01-01", "2024-01-08", "2024-01-16", "2024-01-22", "2024-01-29"])
 
 
 # --- exports made before the check ------------------------------------------
@@ -330,11 +334,13 @@ def test_sampler_numbers_without_a_status_are_marked():
     assert missing_weeks.marked(out)
 
 
-def test_an_empty_yes_no_cell_is_refused(tmp_path):
-    """pandas reads such a column as text, not numbers."""
-    rows = [{**r, "price": "" if i == 4 else "TRUE"} for i, r in enumerate(ROWS)]
-    with pytest.raises(UserValueError, match="the price column has an empty cell .row 6"):
-        pymc(write(tmp_path / "weekly.csv", rows))
+@pytest.mark.parametrize("engine", ENGINES)
+def test_a_yes_no_column_is_refused(tmp_path, engine):
+    """pandas read a column of TRUE and FALSE as numbers for PyMC-Marketing,
+    and the other engines refused it."""
+    rows = [{**r, "holiday": "TRUE" if r["holiday"] == "1" else "FALSE"} for r in ROWS]
+    with pytest.raises(UserValueError, match="the holiday column has a value that isn't a plain number"):
+        ENGINES[engine](write(tmp_path / "weekly.csv", rows))
 
 
 def late(first):
@@ -344,42 +350,32 @@ def late(first):
 
 def test_a_region_that_opened_partway_gets_a_way_through(tmp_path):
     with pytest.raises(UserValueError) as e:
-        missing_weeks.check_file(write(tmp_path / "a.csv", late({REGION: DATES[26]})), "date", "geo")
+        check(write(tmp_path / "a.csv", late({REGION: DATES[26]})), "date", "geo")
     said = e.value.next_step
     assert said.startswith(f"if {REGION} didn't exist before {DATES[26]}, leave the region out, "
                            f"or start the file at {DATES[26]} for every region.")
     assert "Don't add the weeks before a launch with zero sales" in said
     # both ways through work
     for rows in ([r for r in ROWS if r["geo"] != REGION], [r for r in ROWS if r["date"] >= DATES[26]]):
-        missing_weeks.check_file(write(tmp_path / "b.csv", rows), "date", "geo")
+        check(write(tmp_path / "b.csv", rows), "date", "geo")
 
 
 def test_two_regions_that_opened_partway_start_at_the_later_one(tmp_path):
     other = next(r["geo"] for r in ROWS if r["geo"] != REGION)
     rows = late({REGION: DATES[26], other: DATES[40]})
     with pytest.raises(UserValueError) as e:
-        missing_weeks.check_file(write(tmp_path / "a.csv", rows), "date", "geo")
+        check(write(tmp_path / "a.csv", rows), "date", "geo")
     assert f"{REGION}: {DATES[26]}" in e.value.next_step and f"{other}: {DATES[40]}" in e.value.next_step
     assert f"start the file at {DATES[40]} for every region" in e.value.next_step
-    missing_weeks.check_file(write(tmp_path / "b.csv", [r for r in ROWS if r["date"] >= DATES[40]]), "date", "geo")
+    check(write(tmp_path / "b.csv", [r for r in ROWS if r["date"] >= DATES[40]]), "date", "geo")
 
 
 @pytest.mark.parametrize("gone", [slice(10, 20), slice(-5, None)])
 def test_other_missing_weeks_arent_called_a_launch(tmp_path, gone):
     rows = [r for r in ROWS if not (r["geo"] == REGION and r["date"] in DATES[gone])]
     with pytest.raises(UserValueError) as e:
-        missing_weeks.check_file(write(tmp_path / "a.csv", rows), "date", "geo")
+        check(write(tmp_path / "a.csv", rows), "date", "geo")
     assert e.value.next_step.startswith("add the missing rows")
-
-
-def test_a_launch_isnt_read_from_dates_that_dont_sort(tmp_path):
-    form = {d: f"{d[8:]}/{d[5:7]}/{d[:4]}" for d in DATES}
-    early = set(sorted(form.values())[:3])          # first as text, from different months
-    rows = [{**r, "date": form[r["date"]]} for r in ROWS
-            if not (r["geo"] == REGION and form[r["date"]] in early)]
-    with pytest.raises(UserValueError) as e:
-        missing_weeks.check_file(write(tmp_path / "a.csv", rows), "date", "geo")
-    assert "didn't exist before" not in e.value.next_step
 
 
 def test_the_message_is_in_french_on_a_french_page():

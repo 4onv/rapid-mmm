@@ -25,7 +25,7 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from functools import partial
 
-from . import __version__, i18n, regions
+from . import __version__, data_check, i18n, regions
 from .compare import agreement_clause, basis_text, compare_models, data_files, named_verdict
 from .errors import InternalError, UserValueError, user_message
 from .evidence import MTA_LESS, MTA_MORE, media_adds, mta_crosscheck
@@ -840,7 +840,9 @@ def add_health_text(per_model: dict, labels: dict) -> None:
         h = pm["health"]
         pm["health_text"] = {
             "warnings": [say(w, labels) for w in h.get("warnings") or []],
-            "checks": [say(c.get("message") or "", labels) for c in h.get("checks") or []],
+            # The data check's record has the reason someone typed, shown as typed.
+            "checks": [data_check.sentence(c["record"], channels=labels.get("channels")) if c.get("record")
+                       else say(c.get("message") or "", labels) for c in h.get("checks") or []],
             "notes": [say(n, labels) for n in ([h["notes"]] if isinstance(h.get("notes"), str)
                                                else h.get("notes") or [])],
         }

@@ -450,7 +450,7 @@ def fit_meridian(cfg, monkeypatch):
         monkeypatch.setitem(sys.modules, name, types.SimpleNamespace(**module))
     monkeypatch.setattr(mx, "require_extra", lambda *a: None)
     monkeypatch.setattr(mx, "parse_calibration", lambda tests: tests)      # its entries have other keys
-    geo = {"geo": cfg["geo_column"]} if cfg.get("geo_column") else {"geo": "no_such_column"}
+    geo = {"geo": cfg["geo_column"]} if cfg.get("geo_column") else {}
     mx.build_model({**{k: v for k, v in cfg.items() if k not in ("geo_column", "model_spec")},
                     "coord_to_columns": {"time": "date", "kpi": "revenue", **geo}})
 

@@ -35,6 +35,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from . import data_file
 from .errors import UserFacingError, UserRuntimeError, UserValueError, user_data_dir
 from .export_common import fingerprint_bytes, read_info
 from .number_columns import is_number
@@ -158,7 +159,8 @@ def profile(raw: bytes, config: dict, secret: bytes, name: str) -> dict:
     """The profile of a data file's bytes: one fingerprint per week and
     channel for spend, one per week for the outcome, each over every region,
     and one for all the other columns together. ``name``: the file's name."""
-    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""))
+    reader = csv.DictReader(io.StringIO(data_file.clean(name, raw.decode("utf-8-sig"), data_file.roles(config).date),
+                                        newline=""))
     header = [c for c in reader.fieldnames or [] if c is not None]
     cols = _columns(config, header)
     used = [cols["date"], cols["outcome"], *([cols["region"]] if cols["region"] else []),

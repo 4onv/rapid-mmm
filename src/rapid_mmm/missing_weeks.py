@@ -7,8 +7,9 @@ grid and fitted the holes as weeks with no sales. And every engine counts
 weeks by their position, so a week missing from every region made spend
 before the gap carry over as if it were the week before.
 
-``check_file`` is the one rule for every engine's reader. A missing row is
-never filled in: what was sold and spent in it isn't known here.
+``check_rows`` is the one rule, for the reader every engine shares
+(``data_file``). A missing row is never filled in: what was sold and spent in
+it isn't known here.
 ``with_check`` marks an export already made from such a file, as far as the
 export shows it. It can't show region-weeks missing inside the holdout (the
 spend record covers the training weeks) or in a region with no spend, a gap
@@ -20,7 +21,6 @@ Standard library only, so the server stays light.
 
 from __future__ import annotations
 
-import csv
 import datetime
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
@@ -62,18 +62,6 @@ def _gaps(dates: Iterable[str]) -> list[tuple[str, str, int]]:
     return [(a.isoformat(), b.isoformat(), round(n / 7) - 1) for a, b, n in steps if round(n / 7) > 1]
 
 
-def _day(text: object) -> str:
-    """A cell's date, without the time some exports add to it. Any other
-    form is kept whole: "September 2" and "September 9" differ."""
-    text = str("" if text is None else text).strip()
-    if len(text) > 10 and text[10] in " T":
-        try:
-            return datetime.date.fromisoformat(text[:10]).isoformat()
-        except ValueError:
-            pass
-    return text
-
-
 def _opened_late(lost: Mapping[str, list[str]], dates: list[str]) -> str:
     """What to do about regions whose only missing weeks are the first ones:
     they may have opened partway through, so there is nothing to add. Zero
@@ -99,27 +87,11 @@ def _opened_late(lost: Mapping[str, list[str]], dates: list[str]) -> str:
             "Otherwise, ")
 
 
-def check_file(path: str | Path, date_column: str, geo_column: str | None = None) -> None:
-    """Refuse a weekly CSV with a week missing from one region or from all of
-    them. A date column the file doesn't have is left to the engine."""
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        reader = csv.DictReader(f)
-        header = reader.fieldnames or []
-        if date_column not in header:
-            return
-        if geo_column and geo_column not in header:
-            raise UserValueError(
-                what=f"{path} has no column {geo_column!r}.",
-                why="the fit config names it as the region column.",
-                next_step=f"fix the region column's name in the config to match the file's header ({', '.join(header)}).")
-        rows = [(r[geo_column] or "" if geo_column else "", _day(r[date_column])) for r in reader]
-    check_rows(path, rows, bool(geo_column))
-
-
 def check_rows(path: str | Path, rows: Iterable[tuple[str, str]], regional: bool) -> None:
-    """The same for (region, date) pairs already read, one per row. Regions
-    are compared as written, as every engine does."""
-    per = Counter(rows)
+    """Refuse a week missing from one region or from all of them. ``rows``:
+    the file's (region, date) pairs. Regions are compared as written, as
+    every engine does."""
+    per = set(rows)
     dates, names = sorted({d for _, d in per}), sorted({g for g, _ in per})
     alike = defaultdict(list)
     for g in names:
@@ -140,19 +112,6 @@ def check_rows(path: str | Path, rows: Iterable[tuple[str, str]], regional: bool
             next_step=(_opened_late(lost, dates) + "add the missing rows with the sales and spend each really had, "
                        "leave the region out, or keep only a run of weeks that every region has. If a model was "
                        "already fitted on this file, fit it again."))
-    for g in names:
-        counts = {d: per[g, d] for d in dates}
-        usual = Counter(counts.values()).most_common(1)[0][0]
-        odd = [d for d, k in counts.items() if k != usual]
-        if odd:
-            raise UserValueError(
-                what=(f"{path}: most weeks have {_count(usual, 'row')}{f' for {g}' if regional else ''}, but "
-                      f"{_some(odd)} {'has' if len(odd) == 1 else 'have'} a different number."),
-                why="a week's rows are added up, so one with a row missing or repeated can have the wrong total.",
-                next_step=("give every week one row, with the total of its rows, after checking that none is missing "
-                           "or repeated."
-                           + ("" if regional else " If the file is by region, name its region column in the "
-                              "config and give every region every week.")))
     gaps = _gaps(dates)
     if gaps:
         a, b, _ = gaps[0]

@@ -36,11 +36,10 @@ Standard library only: it runs in the server's process.
 
 from __future__ import annotations
 
-import csv
 import math
 from collections.abc import Mapping, Sequence
 
-from . import placebo, regions
+from . import data_file, placebo, regions
 from .errors import UserValueError
 
 METHOD = "placebo_did"
@@ -54,8 +53,7 @@ def load(spec: Mapping) -> tuple[list[str], dict[str, list[float]]]:
     """Dates and each geo's weekly outcome from the analysis spec's CSV."""
     dc, gc, yc = spec["date_column"], spec["geo_column"], spec["outcome_column"]
     cells: dict[str, dict[str, float]] = {}
-    with open(spec["csv"], newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
+    rows = data_file.records(spec["csv"], dc)
     regions.check(spec["csv"], gc, (r[gc] for r in rows))
     for r in rows:
         cells.setdefault(r[gc].strip(), {})[r[dc].strip()] = float(r[yc])

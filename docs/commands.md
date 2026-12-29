@@ -434,6 +434,37 @@ If the config's data file is no longer where the config says (`init`
 writes the CSV's full path, and files move), check says so, with the
 path, before it reads anything.
 
+### The check before every fit
+
+Every fit command, and the no-media benchmark, runs this check first. If it
+says "not ready", the fit doesn't start and you get the findings. On
+business F (12 regions, 156 weeks) it added about 1.4 seconds.
+
+Three problems can be skipped, because a model can still be fitted on such
+data, with less certainty:
+
+- under 52 weeks of history;
+- a channel with no spend in any week, with PyMC-Marketing only (hb and Robyn
+  can't fit one, and it hasn't been tried with Meridian);
+- weeks with an outcome of zero.
+
+```powershell
+rapid-mmm-fit-hb --config hb.json --out results/hb --skip-check "new brand, only 40 weeks of sales"
+```
+
+The reason (1 to 200 characters) is saved with the model. The report's model
+health slide and the dashboard show it as you typed it, and the model is at
+best "Usable with caution". Whoever reads the report reads your reason.
+
+Anything else stops the fit whatever you give, since an engine would read
+wrong figures or none: a cell that isn't a plain number, a negative spend or
+outcome, a missing, repeated or misdated week, a date that isn't
+YYYY-MM-DD, or a column the config names and the file lacks. The message
+says which row, and what to write instead.
+
+`--strict-data` also writes every check's detail to `diagnosis.json` in the
+output folder.
+
 ## health
 
 ```powershell
@@ -568,7 +599,7 @@ now and as they would be, with the command that changes them, and ask.
 | `--env ENGINE=FOLDER` | an engine's environment, if it isn't `.venv-<engine>` in this folder or beside the models folder |
 | `--out FOLDER` | where `report/` and `dashboard/` go (default `results`) |
 | `--name` | the schedule's name (default: the folder's name) |
-| `--skip-check` | fit without running the [data check](#check) first |
+| `--skip-check "REASON"` | fit even though the [data check](#check) found [a problem that can be skipped](#the-check-before-every-fit); the reason is shown in the report and dashboard |
 
 What one refresh does:
 

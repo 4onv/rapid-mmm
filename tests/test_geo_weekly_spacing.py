@@ -120,3 +120,29 @@ def test_one_week_of_data_has_no_spacing_to_check(tmp_path):
     path = tmp_path / "weekly.csv"
     path.write_bytes(("\n".join([lines[0], *(x for x in lines[1:] if x.startswith(first))]) + "\n").encode("utf-8"))
     assert GeoPanel.load(path, spend_columns=SPEND).dates == [first]
+
+
+@pytest.mark.parametrize("column, says", [("tv_spend", "the tv_spend column has negative spend: -500 (row 41"),
+                                          ("revenue", "the revenue column has a negative value: -500 (row 41")])
+def test_a_negative_figure_is_refused_as_a_fit_refuses_it(tmp_path, monkeypatch, column, says):
+    """By a design and by every method that analyses a test."""
+    from rapid_mmm import analysis, data_file
+    with CLEAN.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    rows[39][column] = "-500"
+    path = tmp_path / "weekly.csv"
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, rows[0])
+        w.writeheader()
+        w.writerows(rows)
+    with pytest.raises(errors.UserValueError) as designing:
+        GeoPanel.load(path, spend_columns=SPEND)
+    assert says in three_parts(designing.value)
+    with pytest.raises(errors.UserValueError) as fitting:
+        data_file.read(path, data_file.Roles("date", "revenue", tuple(SPEND.values()), (), "geo"))
+    assert str(fitting.value) == str(designing.value)
+    monkeypatch.setattr(analysis, "run_method", lambda *a: pytest.fail("went on to the analysis"))
+    with pytest.raises(errors.UserValueError) as analysing:
+        analysis.analyze({"csv": "weekly.csv", "spend_columns": SPEND}, tmp_path,
+                         {"geos": {"treatment": ["x"], "control": ["y"]}}, "2025-01-06", "2025-03-03")
+    assert str(analysing.value) == str(designing.value)

@@ -37,10 +37,11 @@ import warnings as _warnings
 from collections import defaultdict
 from pathlib import Path
 
-from . import missing_weeks, number_columns, regions
+from . import data_check, data_file
 from .errors import (InternalError, MissingExtra, UserRuntimeError, UserValueError,
                      missing_extra)
-from .export_common import _parse_date, data_fingerprint, fit_stats, parse_holdout
+from .export_common import data_fingerprint, fit_stats, parse_holdout
+from .i18n import capped
 from .textfiles import open_text, write_text
 
 SEASON = 52
@@ -59,63 +60,51 @@ def read_series(config: dict) -> dict:
     """The outcome and controls as one national weekly series, split at the
     holdout. Returns {dates, y, exog, controls, n_train, window, seasonal,
     notes}."""
-    path = Path(config["csv_path"])
     date_col, target = config["date_column"], config["target_column"]
     controls = list(config.get("control_columns") or [])
     geo = config.get("geo_column")
-    # utf-8-sig: Excel's "CSV UTF-8" starts with a byte-order mark that
-    # would otherwise stick to the first column's name.
-    with path.open(newline="", encoding="utf-8-sig") as f:
-        raw = list(csv.DictReader(f))
-    if not raw:
-        raise UserValueError(
-            what=f"{path} has no rows.",
-            why="the ARIMA benchmark forecasts the outcome from the weekly data in the fit config's csv_path.",
-            next_step="check that csv_path points at the weekly data file and that the file has data below its header.")
-    for col in [date_col, target, *controls] + ([geo] if geo else []):
-        if col not in raw[0]:
-            raise UserValueError(
-                what=f"{path} has no column {col!r}.",
-                why=("the fit config names it as the date, target, control or geo column, "
-                     "and the benchmark reads each of them."),
-                next_step=(f"rename the column in the data to {col!r}, or change the fit config to "
-                           f"the column's name in the file (columns there: {', '.join(raw[0])})."))
-    if geo:
-        regions.check(path, geo, (r[geo] for r in raw))
-    missing_weeks.check_file(path, date_col, geo)
+    table = data_file.for_fit(config)       # spend is checked too, so the file is accepted here as by the engines
     sums: dict = defaultdict(lambda: defaultdict(float))
     counts: dict = defaultdict(int)
-    for n, r in enumerate(raw, start=2):        # the header is row 1
-        d = _parse_date(r[date_col], f"{path} {date_col}")
+    for r in table.rows:
+        d = r[date_col]
         counts[d] += 1
         for col in [target, *controls]:
-            sums[d][col] += number_columns.number(path, col, r[col], n)
+            sums[d][col] += float(r[col])
     dates = sorted(sums)
     y = [sums[d][target] for d in dates]
     exog = [[sums[d][c] / counts[d] for c in controls] for d in dates]
     notes = []
     if geo:
-        notes.append(f"The {len({r[geo] for r in raw})} geos in {geo!r} were summed (outcome) "
+        notes.append(f"The {len(table.regions)} geos in {geo!r} were summed (outcome) "
                      "and averaged (controls) into one national series.")
     window, n_train = split_holdout(config.get("holdout"), dates)
+    chosen = ""
+    if not config.get("holdout"):
+        (start, end), = window["dates"]
+        chosen = (f"the config has no holdout, so the benchmark left out the last {len(dates) - n_train} weeks "
+                  f"({start} to {end}). It can only be compared with a model that left out the same weeks.")
     seasonal = n_train >= MIN_SEASONAL_WEEKS
     if not seasonal:
         notes.append(f"Non-seasonal: {n_train} training weeks is less than two full years "
                      f"({MIN_SEASONAL_WEEKS}), too few to estimate yearly seasonality.")
     return {"dates": dates, "y": y, "exog": exog, "controls": controls,
-            "n_train": n_train, "window": window, "seasonal": seasonal, "notes": notes}
+            "n_train": n_train, "window": window, "seasonal": seasonal, "notes": notes, "holdout_note": chosen}
+
+
+def default_holdout(dates: list[str]) -> dict:
+    """The weeks left out when the config names none: the last 13, a quarter,
+    or the last 8 when 13 would leave under two years to learn a yearly
+    season from."""
+    n = 13 if len(dates) >= MIN_SEASONAL_WEEKS + 13 else 8
+    return {"dates": [[dates[-n:][0], dates[-1]]]}
 
 
 def split_holdout(cfg: dict | None, dates: list[str]) -> tuple[dict, int]:
     """The holdout must be one date range ending on the last date, so the
-    forecast runs straight on from the training weeks."""
-    h = parse_holdout(cfg)
-    if h is None:
-        raise UserValueError(
-            what="the fit config has no holdout window, and the benchmark needs the config's holdout window.",
-            why="it forecasts those weeks to compare with the MMMs' holdout fit.",
-            next_step=("add a holdout to the fit config, one date range ending on the last date: "
-                       "\"holdout\": {\"dates\": [[start, end]]}."))
+    forecast runs straight on from the training weeks. Without one in the
+    config, ``default_holdout``."""
+    h = parse_holdout(cfg) or default_holdout(dates)
     if "dates" not in h or len(h["dates"]) != 1:
         raise UserValueError(
             what="the fit config's holdout isn't a single date range.",
@@ -133,7 +122,8 @@ def split_holdout(cfg: dict | None, dates: list[str]) -> tuple[dict, int]:
         raise UserValueError(
             what=f"the holdout leaves too few training weeks ({n_train} of {len(dates)}).",
             why="the benchmark needs at least half the data, and at least 12 weeks, to train on.",
-            next_step="move the holdout's start date later, so it covers fewer weeks.")
+            next_step=("move the holdout's start date later, so it covers fewer weeks." if cfg else
+                       "use a file with at least 20 weeks: 12 to train on and 8 to compare."))
     return {"dates": [[start, end]]}, n_train
 
 
@@ -201,6 +191,7 @@ def build_export(series: dict, primary: dict, secondary: dict | None, engine: st
             "exog": "The ARIMAX sees the held-out weeks' actual control values, as the "
                     "MMMs do; it never sees media spend.",
             **({"data": " ".join(series["notes"])} if series["notes"] else {}),
+            **({"holdout": capped(series["holdout_note"])} if series.get("holdout_note") else {}),
             **({"convergence": f"The fit of {' and of '.join(loose)} didn't converge, so its forecast is "
                                "rough: treat what it says about the models with caution."} if loose else {}),
         },
@@ -347,9 +338,16 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--model-name", default="arima-benchmark")
     p.add_argument("--outcome", default="revenue")
     p.add_argument("--currency", default="")
+    data_check.add_arguments(p)
     args = p.parse_args(argv)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    checked = data_check.for_command(args, config, "arima", "rapid-mmm-benchmark-arima")
     export = run(config, args.model_name, args.outcome, args.currency)
+    if checked:
+        export["model_info"]["data_check"] = checked
+    note = export["model_info"]["notes"].get("holdout")
+    if note:
+        print(f"Note: {note[0].lower()}{note[1:]}")
     out = write_benchmark(export, args.out)
     info = export["model_info"]
     for k in ("primary", "secondary"):

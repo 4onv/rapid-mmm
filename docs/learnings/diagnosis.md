@@ -406,3 +406,30 @@ check then says took more care.
   channel that has little to do with that control. It can only lower a grade.
 
 Tests: `tests/test_national_data.py`, `tests/test_cli_init.py`.
+
+## Five readers of one file disagree
+
+*2026-12-28, v0.12.4.* Each engine opened the weekly file its own way and
+applied some of the data check's rules. After issue 120 all of them refused
+missing weeks, and still only hb refused negative spend. PyMC-Marketing and
+Meridian read `$5,564.17` as text and passed it on.
+
+- **One reader** (`rapid_mmm.data_file`) returns the rows, or the list of
+  problems. The data check blocks on that list, so it can't stop a file an
+  engine accepts, or the other way round.
+- **Test the agreement, not each rule.** `tests/test_data_file.py` writes
+  random files and asks two things: do all readers and the check give the same
+  answer, and if they read the file, are the totals those in it? The list of
+  damage I had written by hand missed two faults it found within a minute:
+  - `5` followed by a no-break space. Python's `float()` reads it. Pandas
+    doesn't, makes the whole column text, and summing it joins the digits.
+  - A Meridian config that names a region column the file doesn't have.
+    Meridian falls back to national data when `geo` isn't there, which is
+    right only when the config didn't name it.
+- **A clean file's text is passed on as it is.** Only a file with something to
+  tidy (empty rows at the end, midnight times) is written again, so fits on
+  clean files can't move.
+- **Row numbers count the header as row 1**, as a spreadsheet does.
+
+Tests: `tests/test_damaged_files.py`, `tests/test_data_file.py`,
+`tests/test_data_check.py`.
