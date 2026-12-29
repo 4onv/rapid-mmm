@@ -56,7 +56,7 @@ def test_no_finding_speaks_of_regions_the_file_doesnt_have(tmp_path):
                  "identifiability.within_region", "confounding.demand_following", "confounding.mediators"):
         assert by[name]["status"] == "warn", by[name]
     for c in by.values():
-        for word in ("within region", "geo-week", "nationally", "Every geo", "_national"):
+        for word in ("within region", "geo-week", "nationally", "Every geo", "very region", "_national"):
             assert word not in c["finding"], c
     assert "With one series there are no regions" in by["collinearity.pairs"]["finding"]
 
@@ -73,12 +73,18 @@ def test_a_missing_week_blocks_and_is_named(tmp_path):
     df = national().drop(index=[10, 11]).reset_index(drop=True)
     res, by = check(tmp_path, df)
     assert res["verdict"] == "not ready"
-    assert by["structure.gaps"]["status"] == "block"
-    assert "2 missing weeks, e.g. 2023-03-13, 2023-03-20" in by["structure.gaps"]["finding"]
-    # Dates that aren't weekly at all have no missing weeks to name.
+    assert by["structure.cadence"]["finding"] == ("2 weeks missing (2023-03-13, 2023-03-20); the first gap is between "
+                                                  "2023-03-06 and 2023-03-27.")
+    # One gap, one finding (issue 147).
+    assert [c["check"] for c in res["checks"] if c["status"] == "block"] == ["structure.cadence"]
+    # A week dated on another day is no missing week.
     days = national()
     days.loc[5, "date"] = "2023-02-07"
-    assert check(tmp_path / "days", days)[1]["structure.gaps"]["status"] == "not applicable"
+    by = check(tmp_path / "days", days)[1]
+    assert by["structure.gaps"]["status"] == "not applicable"
+    assert by["structure.cadence"]["finding"] == (
+        "2023-02-07 (row 7, counting the header as row 1) is a Tuesday, and the file's other weeks start on a Monday. "
+        "Write 2023-02-06 if that is the week it holds.")
 
 
 def test_a_file_by_region_checked_as_national_says_how_to_name_the_region(tmp_path):
@@ -173,7 +179,7 @@ def test_a_scheduled_refresh_stops_at_national_data_that_isnt_ready(tmp_path):
     """It skipped the check on national data and went on to the fit."""
     from rapid_mmm.cli import refresh
     said, go = refresh.data_check(write(tmp_path, national().drop(index=[10]), geo_column=None))
-    assert not go and "1 missing week, e.g. 2023-03-13" in said
+    assert not go and said.startswith("1 week missing (2023-03-13); the first gap is between ")
     assert refresh.data_check(write(tmp_path, national(), geo_column=None))[1] is True
 
 

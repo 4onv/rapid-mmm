@@ -59,14 +59,15 @@ def diagnose(config: str | Path, *, experiments: str | Path | None = None,
 
     p = ck.load(config, experiments=experiments, currency=currency, readiness=readiness)
     out = ck.structure(p)
+    named = ck.region_names(p)              # a fault in the config: the data are checked as before
     if any(c["status"] == "block" for c in out):
         rest = [result(g, "not applicable", "Fix the blocking structure findings first.")
                 for g in ("contents", "anomalies", "identifiability", "collinearity", "confounding", "experiments")]
-        allc = out + rest
+        allc = out + named + rest
     else:
         dc = panel.checks(p.df, p.date, p.geo, p.channels, list(p.controls))
-        allc = (out + ck.contents_check(p, out) + ck.anomaly_check(p) + ck.identifiability(p, dc) + ck.collinearity(p, dc)
-                + ck.confounding(p, dc) + ck.experiments(p))
+        allc = (out + named + ck.contents_check(p, out) + ck.anomaly_check(p) + ck.identifiability(p, dc)
+                + ck.collinearity(p, dc) + ck.confounding(p, dc) + ck.experiments(p))
     allc += ck.readiness_check(p)
     v = verdict(allc)
     return {"verdict": v, "summary": summary(v, allc), "checks": allc,

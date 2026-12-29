@@ -948,8 +948,9 @@ def grade_dataset(diagnosis_config: str | Path, models: Mapping[str, Mapping], *
     # v0.12: a blocking data finding leaves the other data checks "not
     # applicable", so nothing data-based fires; the findings cap every grade.
     # grades.json keeps no week's spend or outcome, so a spike is named without its figure.
+    # A region misspelled in the config stops a fit, and says nothing against the data.
     blocked = [{"check": c["check"], "finding": c["details"].get("without_figures") or c["finding"]}
-               for c in diag["checks"] if c["status"] == "block"]
+               for c in diag["checks"] if c["status"] == "block" and c["check"] != "structure.region_names"]
     blocked_why = "; ".join(c["finding"].rstrip(".") for c in blocked) or None
     boot: dict = {}            # (model, channel) -> resampled (roi grades, curve grades)
 

@@ -184,6 +184,17 @@ have the details. All data in the repo is synthetic.
   fit, even when others had one. They now read the models that are fitted and
   name the others, each with its fit command. With none fitted they still stop,
   and give a command to start with.
+- **A gap in the weeks is one finding, and it names the weeks**
+  ([issue 147](https://github.com/dataloton/rapid-mmm/issues/147)). When a week
+  was missing from every region, the data check also said "Every geo has every
+  week". On national data it counted the gap twice. The weeks missing from
+  every region are now one finding, and the weeks that only some regions lack
+  are another.
+- **`rapid-mmm check` stops on a region the file doesn't have**
+  ([issue 116](https://github.com/dataloton/rapid-mmm/issues/116)). A misspelled
+  region in `exclude_geo_weeks`, `event_geo_weeks` or a test showed up only when
+  the fit refused it. The check now says "not ready" and names it. The grades
+  don't change, since nothing is wrong with the data.
 
 ### Added
 
@@ -216,6 +227,9 @@ have the details. All data in the repo is synthetic.
   says how to set it up again with a reason.
 - **Empty and negative values are counted in rows.** "TV (3: 2 in column tv_a,
   2 in column tv_b)" now reads "TV (2 rows in column tv_a, 2 in column tv_b)".
+- **The data check says where a problem is,** as a fit already did: the region
+  and the date of a missing week, the row of a week dated on another day, and the
+  row and column of an empty or negative value.
 - **`--strict-data`** is no longer needed to stop a fit. It still writes the
   whole check to `diagnosis.json`.
 - **The ARIMA benchmark runs on a config with no holdout,** as `init` writes

@@ -103,7 +103,7 @@ def test_missing_region_weeks_are_refused_with_the_region_and_the_weeks(tmp_path
     path = write(tmp_path / "weekly.csv", [r for r in ROWS if not in_hole(r)])
     with pytest.raises(UserValueError) as e:
         ENGINES[engine](path)
-    assert "10 geo-weeks are missing in on_toronto (for on_toronto: 2023-03-13, 2023-03-20, 2023-03-27 and 7 more)" in e.value.what
+    assert "10 geo-weeks are missing in on_toronto (2023-03-13, 2023-03-20, 2023-03-27 and 7 more)" in e.value.what
     assert "fit it again" in e.value.next_step
 
 
@@ -112,7 +112,8 @@ def test_weeks_missing_from_every_region_are_refused_with_the_gap(tmp_path, engi
     path = write(tmp_path / "weekly.csv", [r for r in ROWS if r["date"] not in DATES[50:58]])
     with pytest.raises(UserValueError) as e:
         ENGINES[engine](path)
-    assert f"8 weeks missing from every region; the first gap is between {DATES[49]} and {DATES[58]}" in e.value.what
+    assert (f"8 weeks missing from every region ({', '.join(DATES[50:53])} and 5 more); the first gap is between "
+            f"{DATES[49]} and {DATES[58]}") in e.value.what
 
 
 @pytest.mark.parametrize("engine, column", [
@@ -141,7 +142,7 @@ def test_national_data_is_read_and_a_gap_is_refused(tmp_path, engine):
     keys = {"geo_column": None}
     total = ENGINES[engine](write(tmp_path / "whole.csv", rows), **keys)
     assert total == pytest.approx(sum(float(r["revenue"]) for r in ROWS), rel=1e-9)
-    with pytest.raises(UserValueError, match="1 week missing; the first gap"):
+    with pytest.raises(UserValueError, match=rf"1 week missing \({rows[30]['date']}\); the first gap"):
         ENGINES[engine](write(tmp_path / "gap.csv", rows[:30] + rows[31:]), **keys)
 
 
@@ -376,6 +377,82 @@ def test_other_missing_weeks_arent_called_a_launch(tmp_path, gone):
     with pytest.raises(UserValueError) as e:
         check(write(tmp_path / "a.csv", rows), "date", "geo")
     assert e.value.next_step.startswith("add the missing rows")
+
+
+# ------------------------------------- the data check, in the fit's own words
+
+def the_check(path, **changes) -> tuple[dict[str, str], dict[str, str]]:
+    """({check: finding} for what blocks, the same for the rest)."""
+    pytest.importorskip("pandas")
+    from rapid_mmm.diagnose import checks
+    cfg = path.with_suffix(".json")
+    cfg.write_text(json.dumps(config("hb", path, **changes)), encoding="utf-8")
+    found = checks.structure(checks.load(cfg, readiness=False))
+    return tuple({c["check"]: c["finding"] for c in found if (c["status"] == "block") is stops} for stops in (True, False))
+
+
+def the_fit(path, **changes) -> tuple[str, str]:
+    """(what happened, what to do), each as a sentence of its own."""
+    with pytest.raises(UserValueError) as e:
+        hb(path, **changes)
+    return tuple(s[0].upper() + s[1:] for s in (e.value.what.removeprefix(f"{path}: "), e.value.next_step))
+
+
+@pytest.mark.parametrize("geo", ["geo", None])
+def test_a_gap_in_every_region_is_one_finding(tmp_path, geo):
+    """Issue 147: by region, the check also passed "Every geo has every week".
+    On national data it found the gap twice."""
+    rows = [r for r in (ROWS if geo else national(ROWS)) if r["date"] not in ("2024-09-02", "2024-09-09")]
+    path = write(tmp_path / "weekly.csv", rows)
+    stops, others = the_check(path, geo_column=geo)
+    assert stops == {"structure.cadence": the_fit(path, geo_column=geo)[0]}
+    assert stops["structure.cadence"] == (f"2 weeks missing{' from every region' if geo else ''} (2024-09-02, 2024-09-09); "
+                                          "the first gap is between 2024-08-26 and 2024-09-16.")
+    assert others["structure.gaps"] == ("Every region has the same weeks." if geo
+                                        else "Fix the dates first (structure.cadence).")
+
+
+def test_a_regions_own_gap_is_a_finding_apart(tmp_path):
+    own = [r for r in ROWS if (r["geo"], r["date"]) != (REGION, DATES[10])]
+    path = write(tmp_path / "one.csv", own)
+    said = f"Every geo needs every date, and 1 geo-week is missing in {REGION} ({DATES[10]})."
+    assert the_check(path)[0] == {"structure.gaps": said} and the_fit(path)[0] == said
+    both, _ = the_check(write(tmp_path / "both.csv", [r for r in own if r["date"] not in DATES[50:52]]))
+    assert both.pop("structure.gaps") == said               # the weeks missing everywhere aren't counted again
+    assert list(both) == ["structure.cadence"] and f"({DATES[50]}, {DATES[51]})" in both["structure.cadence"]
+
+
+def test_the_check_gives_the_way_through_for_a_region_that_opened_partway(tmp_path):
+    path = write(tmp_path / "a.csv", late({REGION: DATES[26]}))
+    what, to_do = the_fit(path)
+    assert the_check(path)[0] == {"structure.gaps": f"{what} {to_do.split(' Otherwise, ')[0]}"}
+
+
+def test_a_week_dated_on_another_day_is_named_with_its_row(tmp_path):
+    i = next(i for i, r in enumerate(ROWS) if in_hole(r))
+    path = write(tmp_path / "weekly.csv", [*ROWS[:i], {**ROWS[i], "date": "2023-03-14"}, *ROWS[i + 1:]])
+    stops, _ = the_check(path)
+    what, to_do = the_fit(path)
+    assert list(stops) == ["structure.cadence", "structure.gaps"]       # so "the date above" is above
+    gaps = stops.pop("structure.gaps")      # counted as before: 11 regions lack the 14th, and this one the 13th
+    assert gaps.startswith("Every geo needs every date, and 12 geo-weeks are missing in ")
+    # The week it names is the wrong date itself, and nobody should add a row for it.
+    assert gaps.endswith(" (for ab_calgary: 2023-03-14). Correct the date above first: these may go with it.")
+    assert stops == {"structure.cadence": f"{what} Write 2023-03-13 if that is the week it holds."}
+    assert f"(row {i + 2}," in what and to_do.startswith("Write 2023-03-13 if that is the week it holds.")
+
+
+def test_a_first_week_dated_on_another_day_isnt_taken_for_a_launch(tmp_path):
+    rows = [{**r, "date": "2023-01-03"} if (r["geo"], r["date"]) == (REGION, DATES[0]) else r for r in ROWS]
+    stops, _ = the_check(write(tmp_path / "weekly.csv", rows))
+    assert stops["structure.cadence"].startswith("2023-01-03 (row ")
+    assert "). Correct the date above first: these may go with it. If on_toronto didn't exist before 2023-01-03, " \
+        in stops["structure.gaps"]
+
+
+def test_a_region_written_two_ways_isnt_called_missing_weeks(tmp_path):
+    path = write(tmp_path / "weekly.csv", [{**r, "geo": REGION + " "} if in_hole(r) else r for r in ROWS])
+    assert the_check(path)[0] == {"structure.gaps": the_fit(path)[0]}
 
 
 def test_the_message_is_in_french_on_a_french_page():

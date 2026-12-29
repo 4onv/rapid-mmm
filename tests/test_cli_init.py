@@ -519,7 +519,7 @@ CHECK_ROLES = ["--date", "date", "--outcome", "revenue", "--geo", "geo",
 
 @pytest.mark.parametrize("name, finding", [
     ("duplicate_dates", "8 repeated geo-week rows"),
-    ("missing_weeks", "Dates are not weekly"),
+    ("missing_weeks", "4 weeks missing from every region ("),
     ("short_history", "12 weeks of history: too short"),
 ])
 def test_a_file_the_data_check_blocks_is_said_to_be_not_ready(real_check, tmp_path, name, finding):

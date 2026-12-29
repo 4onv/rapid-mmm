@@ -435,6 +435,12 @@ when the verdict is "not ready" and 0 otherwise, so a script can stop
 before a fit. That differs from `rapid-mmm-diagnose`, which exits 0 on
 every verdict.
 
+A problem with the file's weeks or cells is described as a fit would: the
+region and the weeks missing from it, or the row and column of a bad value. A
+region that the config names and the file doesn't have is "not ready" too,
+since every fit refuses it ([which settings are
+read](data_requirements.md#shape-one-row-per-geo-per-week)).
+
 If the config's data file is no longer where the config says (`init`
 writes the CSV's full path, and files move), check says so, with the
 path, before it reads anything.

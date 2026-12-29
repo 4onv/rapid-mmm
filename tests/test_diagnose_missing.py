@@ -184,7 +184,7 @@ def test_an_empty_value_in_one_column_of_a_channel_counts_as_missing(tmp_path):
     # It names the column the value is missing from, not only the channel.
     assert c["details"]["empty"] == {"tv": 2}
     assert c["details"]["empty_columns"] == {"tv": {"tv_promo": 2}}
-    assert c["finding"] == "Bad values: empty values in TV (2 rows in column tv_promo)."
+    assert c["finding"] == "Bad values: empty values in TV (2 rows in column tv_promo). See row 6 (tv_promo: empty)."
 
 
 def test_empty_values_in_both_columns_of_a_row_still_count(tmp_path):
@@ -193,7 +193,8 @@ def test_empty_values_in_both_columns_of_a_row_still_count(tmp_path):
     c = by_check(diagnose(tmp_path, df, channel_columns=SPLIT))["structure.values"]
     assert c["status"] == "block" and c["details"]["empty"] == {"tv": 1}
     assert c["details"]["empty_columns"] == {"tv": {"tv_brand": 1, "tv_promo": 1}}
-    assert c["finding"] == "Bad values: empty values in TV (1 row in column tv_brand, 1 in column tv_promo)."
+    assert c["finding"] == ("Bad values: empty values in TV (1 row in column tv_brand, 1 in column tv_promo). "
+                            "See row 6 (tv_brand: empty, tv_promo: empty).")
 
 
 def test_every_column_with_an_empty_value_is_named(tmp_path):
@@ -211,7 +212,25 @@ def test_every_column_with_an_empty_value_is_named(tmp_path):
     assert c["details"]["empty_columns"] == {"tv": {"tv": 1, "tv_promo": 2}, "search": {"search_spend": 1}}
     # A channel with one column, and a control, give only the count.
     assert c["finding"] == ("Bad values: empty values in TV (1 row in column tv, 2 in column tv_promo), "
-                            "Search (1 row), Social (2 rows), Price (3 rows).")
+                            "Search (1 row), Social (2 rows), Price (3 rows). "
+                            "See row 6 (tv_promo: empty), row 9 (tv: empty), row 10 (price: empty) and 2 more.")
+
+
+def test_each_bad_value_is_named_with_its_row_as_the_file_writes_it(tmp_path):
+    """The first of each kind in each column, as a fit says it: the header is
+    row 1, and NA isn't an empty cell."""
+    df = clean_panel().astype(object)
+    for row, column, value in ((5, "revenue", 0), (7, "tv_spend", -20), (11, "tv_spend", -35.5), (14, "search_spend", ""),
+                               (16, "price", "NA"), (32, "revenue", -120)):
+        df.loc[row - 2, column] = value
+    c = by_check(diagnose(tmp_path, df))["structure.values"]
+    without = ("Bad values: empty values in Search (1 row), Price (1 row); negative spend in TV (2 rows); "
+               "negative revenue in 1 row; revenue of zero in 1 row.")
+    assert c["finding"] == f"{without} See row 5 (revenue: 0), row 7 (tv_spend: -20), row 14 (search_spend: empty) and 2 more."
+    assert c["details"]["without_figures"] == without       # for grades.json, which keeps no week's figures
+    assert [tuple(x[k] for k in ("row", "column", "problem", "value", "rows")) for x in c["details"]["cells"]] == [
+        (5, "revenue", "zero", "0", 1), (7, "tv_spend", "negative", "-20", 2), (14, "search_spend", "empty", None, 1),
+        (16, "price", "na", "NA", 1), (32, "revenue", "negative", "-120", 1)]
 
 
 def test_the_summed_channel_is_empty_where_any_part_is(tmp_path):

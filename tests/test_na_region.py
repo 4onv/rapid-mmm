@@ -22,7 +22,7 @@ from rapid_mmm import arima_benchmark, geo_data, hb_export, placebo_did, regions
 from rapid_mmm import meridian_export as mx  # noqa: E402
 from rapid_mmm import pymc_export as px  # noqa: E402
 from rapid_mmm import robyn_export as rx  # noqa: E402
-from rapid_mmm.diagnose import checks  # noqa: E402
+from rapid_mmm.diagnose import checks, diagnose  # noqa: E402
 from rapid_mmm.errors import UserValueError  # noqa: E402
 from rapid_mmm.export_common import data_fingerprint, spend_range_fields  # noqa: E402
 from rapid_mmm.health_rules import apply_standard  # noqa: E402
@@ -545,6 +545,81 @@ def test_hbs_own_name_for_national_data_is_accepted(tmp_path):
     panel = hb_export.read_panel(spec)
     mask = hb_export.prepare(spec, panel)["obs_mask"]
     assert (~mask).sum() == 1 and not mask[0, panel["dates"].index("2025-01-06")]
+
+
+def the_check(path, cfg) -> str:
+    """What the data check says of the regions a config names (issue 116)."""
+    at = path.parent / "check.json"
+    at.write_text(json.dumps(cfg), encoding="utf-8")
+    found = checks.region_names(checks.load(at, readiness=False))
+    assert [c["status"] for c in found] in ([], ["block"])
+    return found[0]["finding"] if found else ""
+
+
+def for_meridian(cfg):
+    geo = {"geo": cfg["geo_column"]} if cfg.get("geo_column") else {}
+    return {**{k: v for k, v in cfg.items() if not k.endswith(("_column", "_columns"))},
+            "coord_to_columns": {"time": "date", "kpi": "revenue", "media_spend": list(SPEND), **geo}}
+
+
+@pytest.mark.parametrize("field", NAMING)
+@pytest.mark.parametrize("shape", [dict, for_meridian])
+def test_the_data_check_names_the_region_before_a_fit_does(tmp_path, shape, field):
+    path = tmp_path / "weekly.csv"
+    weekly(path, first="01")
+    assert the_check(path, shape(config(path, **NAMING[field]("1")))) == (
+        f'In the config, {field} names a region not in the data: "1" (the file spells it "01"). '
+        "Spell each region exactly as the file does, zeros and capitals included, or remove it.")
+    assert the_check(path, shape(config(path, **NAMING[field]("01")))) == ""
+
+
+def test_the_data_check_takes_the_names_the_engines_use_for_national_data(tmp_path):
+    path = tmp_path / "weekly.csv"
+    weeks = {name: {"exclude_geo_weeks": [[name, "2025-01-06"]]} for name in ("national", "national_geo", "g02", "g03")}
+    one_region(path)                            # one region, named: Meridian calls it national_geo
+    for shape, own in ((dict, {"g02"}), (for_meridian, {"g02", "national_geo"})):
+        assert {n for n, w in weeks.items() if not the_check(path, shape(config(path, **w)))} == own
+    one_region(path, column=False)
+    for shape, own in ((dict, {"national"}), (for_meridian, {"national_geo"})):
+        cfg = {k: v for k, v in config(path).items() if k != "geo_column"}
+        assert {n for n, w in weeks.items() if not the_check(path, shape({**cfg, **w}))} == own
+        assert "The config reads this file as national data" in the_check(path, shape({**cfg, **weeks["g03"]}))
+        # Robyn takes a lift test that names its region, and its config looks like hb's.
+        lift = {**cfg, **NAMING["calibration[1].geo"]("g03")}
+        assert bool(the_check(path, shape(lift))) is (shape is for_meridian)
+    weekly(path)                                # several regions: neither name stands for any of them
+    for shape, name in ((dict, "national"), (for_meridian, "national_geo")):
+        assert f'names a region not in the data: "{name}".' in the_check(path, shape(config(path, **weeks[name])))
+
+
+def test_a_gap_in_the_data_doesnt_hide_a_misspelled_region(tmp_path):
+    path = tmp_path / "weekly.csv"
+    weekly(path, first="01")
+    head, _, rest = path.read_text(encoding="utf-8").split("\n", 2)              # without the first row
+    path.write_text(f"{head}\n{rest}", encoding="utf-8")
+    (tmp_path / "config.json").write_text(json.dumps(config(path, **NAMING["exclude_geo_weeks"]("1"))), encoding="utf-8")
+    found = diagnose(tmp_path / "config.json")["checks"]
+    assert [c["check"] for c in found if c["status"] == "block"] == ["structure.gaps", "structure.region_names"]
+
+
+def test_rapid_mmm_check_stops_on_a_region_the_file_doesnt_have(tmp_path):
+    """Issue 116's own example: the check called this config's data usable."""
+    cfg = json.loads((DATA / "business_c" / "configs" / "hb_before.json").read_text(encoding="utf-8"))
+    cfg |= {"csv_path": str(DATA / "business_c" / "weekly.csv")}
+    (tmp_path / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    before = diagnose(tmp_path / "config.json")
+    cfg |= {"exclude_geo_weeks": [["no_such_region", "2024-01-01"]], "calibration": [{**LIFT, "geo": "no_such_region"}]}
+    (tmp_path / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    res = diagnose(tmp_path / "config.json")
+    assert (before["verdict"], res["verdict"]) == ("ready with caution", "not ready")
+    (named,) = [c for c in res["checks"] if c["status"] == "block"]
+    said = 'names a region not in the data: "no_such_region"'
+    assert f"exclude_geo_weeks {said}; calibration[0].geo {said}." in named["finding"] == res["summary"][1]
+    assert [c for c in res["checks"] if c is not named] == before["checks"]       # the data are checked as before
+    # A fit still stops with its engine's own message, which names the regions there are.
+    with pytest.raises(UserValueError, match="exclude_geo_weeks names a region not in the data") as e:
+        hb_export.read_panel(hb_export.parse_hb_config({k: v for k, v in cfg.items() if k != "calibration"}))
+    assert "the data's regions are g01, " in e.value.why
 
 
 @pytest.mark.parametrize("name", ["g02", "national_geo"])

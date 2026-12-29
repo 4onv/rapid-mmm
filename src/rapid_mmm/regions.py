@@ -131,23 +131,29 @@ def _named(config: Mapping, regional: bool) -> Iterable[tuple[str, list[str]]]:
                 yield f"{key}[{i}].{inner}", [str(v) for v in names]
 
 
+def not_in_data(config: Mapping, known: Iterable[object], own: Iterable[str] = ()) -> dict[str, str]:
+    """{field: the regions it names that the data file doesn't have, in
+    words} for a fit config. ``known`` and ``own`` as in ``check_config``."""
+    known = sorted({str(k) for k in known})
+    return {field: unknown_words(unknown, known) for field, names in _named(config, bool(known))
+            if (unknown := sorted(set(names) - set(known) - set(own)))}
+
+
 def check_config(config: Mapping, path: str | Path, known: Iterable[object], own: Iterable[str] = ()) -> None:
     """Stop when a fit config names a region the data file doesn't have, in
     any field and for every engine, whether or not the engine reads that
     field. ``known``: the file's regions, none for national data. ``own``:
     the engine's own name for data with one region or none, accepted too."""
     known = sorted({str(k) for k in known})
-    for field, names in _named(config, bool(known)):
-        unknown = sorted(set(names) - set(known) - set(own))
-        if unknown:
-            raise UserValueError(
-                what=f"{field} names a region not in the data ({path}): {unknown_words(unknown, known)}.",
-                why=(f"the data's regions are {', '.join(known)}." if known else
-                     "the config reads this file as national data, with no region column."),
-                next_step=(f"spell the region in {field} exactly as the file does, zeros and capitals included, "
-                           "or remove it." if known else
-                           f"remove the region from {field} (for a test from the registry, set \"experiments\" to "
-                           "false), or name the file's region column in the config."))
+    for field, unknown in not_in_data(config, known, own).items():
+        raise UserValueError(
+            what=f"{field} names a region not in the data ({path}): {unknown}.",
+            why=(f"the data's regions are {', '.join(known)}." if known else
+                 "the config reads this file as national data, with no region column."),
+            next_step=(f"spell the region in {field} exactly as the file does, zeros and capitals included, "
+                       "or remove it." if known else
+                       f"remove the region from {field} (for a test from the registry, set \"experiments\" to "
+                       "false), or name the file's region column in the config."))
 
 
 def of_models(results: Iterable) -> set[str]:

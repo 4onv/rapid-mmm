@@ -8,8 +8,9 @@ weeks by their position, so a week missing from every region made spend
 before the gap carry over as if it were the week before.
 
 ``check_rows`` is the one rule, for the reader every engine shares
-(``data_file``). A missing row is never filled in: what was sold and spent in
-it isn't known here.
+(``data_file``). The data check says the same in the same words
+(``by_region``, ``gaps`` and the sentence for each). A missing row is never
+filled in: what was sold and spent in it isn't known here.
 ``with_check`` marks an export already made from such a file, as far as the
 export shows it. It can't show region-weeks missing inside the holdout (the
 spend record covers the training weeks) or in a region with no spend, a gap
@@ -39,7 +40,8 @@ WHY = ("a model needs every week for every region: without the row, that week's 
        "left out or read as zero, and carryover runs across the gap.")
 
 
-def _some(items: Iterable[object], most: int = 3) -> str:
+def some(items: Iterable[object], most: int = 3) -> str:
+    """The first few, and how many more there are."""
     items = [str(i) for i in items]
     return ", ".join(items[:most]) + (f" and {len(items) - most} more" if len(items) > most else "")
 
@@ -48,7 +50,34 @@ def _count(n: int, noun: str) -> str:
     return f"{n} {noun}" + ("" if n == 1 else "s")
 
 
-def _gaps(dates: Iterable[str]) -> list[tuple[str, str, int]]:
+# -------------------------------------------------- what is missing, and where
+
+def spelled_twice(names: Iterable[str]) -> str:
+    """The sentence about a region written with spaces around it in some
+    rows only, or nothing."""
+    alike = defaultdict(list)
+    for g in sorted(names):
+        alike[g.strip()].append(g)
+    twice = next((v for v in alike.values() if len(v) > 1), None)
+    return f"one region is written in more than one way: {', '.join(map(repr, twice))}." if twice else ""
+
+
+def by_region(rows: Iterable[tuple[str, str]]) -> dict[str, list[str]]:
+    """{region: the weeks others have and it doesn't}, for each region short
+    of any. ``rows``: the file's (region, date) pairs."""
+    per = set(rows)
+    dates = sorted({d for _, d in per})
+    return {g: gone for g in sorted({g for g, _ in per}) if (gone := [d for d in dates if (g, d) not in per])}
+
+
+def said_by_region(lost: Mapping[str, list[str]]) -> str:
+    n, first = sum(map(len, lost.values())), next(iter(lost))
+    where = (f"{first} ({some(lost[first])})" if len(lost) == 1 else
+             f"{some(lost)} (for {first}: {some(lost[first])})")
+    return f"every geo needs every date, and {_count(n, 'geo-week')} {'is' if n == 1 else 'are'} missing in {where}."
+
+
+def gaps(dates: Iterable[str]) -> list[tuple[str, str, int]]:
     """(week before, week after, weeks missing) for each break in weekly
     dates. Nothing when the dates aren't weekly or aren't YYYY-MM-DD: the
     data check speaks of those. A date a few days off isn't a missing week."""
@@ -62,17 +91,34 @@ def _gaps(dates: Iterable[str]) -> list[tuple[str, str, int]]:
     return [(a.isoformat(), b.isoformat(), round(n / 7) - 1) for a, b, n in steps if round(n / 7) > 1]
 
 
-def _opened_late(lost: Mapping[str, list[str]], dates: list[str]) -> str:
-    """What to do about regions whose only missing weeks are the first ones:
-    they may have opened partway through, so there is nothing to add. Zero
-    sales isn't the answer: the model would credit the launch to the spend
-    that started with it."""
+def weeks_in(breaks: Iterable[tuple[str, str, int]]) -> list[str]:
+    """The dates missing from ``gaps``."""
+    return [(datetime.date.fromisoformat(a) + datetime.timedelta(weeks=k)).isoformat()
+            for a, _, n in breaks for k in range(1, n + 1)]
+
+
+def said_everywhere(breaks: list[tuple[str, str, int]], regional: bool) -> str:
+    weeks, (a, b, _) = weeks_in(breaks), breaks[0]
+    return (f"{_count(len(weeks), 'week')} missing{' from every region' if regional else ''} ({some(weeks)}); "
+            f"the first gap is between {a} and {b}.")
+
+
+def first_weeks(lost: Mapping[str, list[str]], dates: list[str]) -> dict[str, str]:
+    """{region: its first week}, for the regions whose only missing weeks are
+    the first ones: they may have opened partway through. ``dates``: every
+    week of the file, in order."""
     try:
         for d in dates:
             datetime.date.fromisoformat(d)
     except ValueError:          # other forms don't sort by date
-        return ""
-    first = {g: dates[len(gone)] for g, gone in lost.items() if gone == dates[:len(gone)]}
+        return {}
+    return {g: dates[len(gone)] for g, gone in lost.items() if gone == dates[:len(gone)]}
+
+
+def opened_late(first: Mapping[str, str]) -> str:
+    """What to do about ``first_weeks``, or nothing: there may be no rows to
+    add. Zero sales isn't the answer: the model would credit the launch to
+    the spend that started with it."""
     if not first:
         return ""
     if len(first) == 1:
@@ -80,11 +126,10 @@ def _opened_late(lost: Mapping[str, list[str]], dates: list[str]) -> str:
         who, them = f"{g} didn't exist before {week}", "the region"
     else:
         week = max(first.values())
-        who = f"these regions didn't exist before their first week ({_some(f'{g}: {d}' for g, d in first.items())})"
+        who = f"these regions didn't exist before their first week ({some(f'{g}: {d}' for g, d in first.items())})"
         them = "them"
     return (f"if {who}, leave {them} out, or start the file at {week} for every region. Don't add the weeks before a "
-            "launch with zero sales: the model would credit the launch to the spend that started with it. "
-            "Otherwise, ")
+            "launch with zero sales: the model would credit the launch to the spend that started with it.")
 
 
 def check_rows(path: str | Path, rows: Iterable[tuple[str, str]], regional: bool) -> None:
@@ -92,32 +137,25 @@ def check_rows(path: str | Path, rows: Iterable[tuple[str, str]], regional: bool
     the file's (region, date) pairs. Regions are compared as written, as
     every engine does."""
     per = set(rows)
-    dates, names = sorted({d for _, d in per}), sorted({g for g, _ in per})
-    alike = defaultdict(list)
-    for g in names:
-        alike[g.strip()].append(g)
-    twice = next((v for v in alike.values() if len(v) > 1), None)
+    dates, twice = sorted({d for _, d in per}), spelled_twice({g for g, _ in per})
     if twice:
         raise UserValueError(
-            what=f"{path}: one region is written in more than one way: {', '.join(map(repr, twice))}.",
+            what=f"{path}: {twice}",
             why="the spaces make them different regions, each with weeks missing.",
             next_step="write the region the same way in every row, with no spaces around it.")
-    lost = {g: gone for g in names if (gone := [d for d in dates if (g, d) not in per])}
+    lost = by_region(per)
     if lost:
-        n, first = sum(map(len, lost.values())), next(iter(lost))
+        late = opened_late(first_weeks(lost, dates))
         raise UserValueError(
-            what=(f"{path}: every geo needs every date, and {_count(n, 'geo-week')} "
-                  f"{'is' if n == 1 else 'are'} missing in {_some(lost)} (for {first}: {_some(lost[first])})."),
+            what=f"{path}: {said_by_region(lost)}",
             why=WHY,
-            next_step=(_opened_late(lost, dates) + "add the missing rows with the sales and spend each really had, "
-                       "leave the region out, or keep only a run of weeks that every region has. If a model was "
-                       "already fitted on this file, fit it again."))
-    gaps = _gaps(dates)
-    if gaps:
-        a, b, _ = gaps[0]
+            next_step=((f"{late} Otherwise, " if late else "") + "add the missing rows with the sales and spend each "
+                       "really had, leave the region out, or keep only a run of weeks that every region has. If a "
+                       "model was already fitted on this file, fit it again."))
+    breaks = gaps(dates)
+    if breaks:
         raise UserValueError(
-            what=(f"{path}: {_count(sum(g[2] for g in gaps), 'week')} missing"
-                  f"{' from every region' if regional else ''}; the first gap is between {a} and {b}."),
+            what=f"{path}: {said_everywhere(breaks, regional)}",
             why=("every engine counts weeks by their position in the file, so spend before a gap would carry "
                  "over into the week after it as if no time had passed."),
             next_step=("add the missing weeks with the sales and spend each really had, or use a file whose weeks "

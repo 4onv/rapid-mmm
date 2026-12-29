@@ -135,9 +135,10 @@ def before_fit(config_path: str | Path, config: Mapping, *, extra: str, command:
         item = _to_skip(c, extra)
         if item:
             record.append(item)
+            zero = item["code"] == "zero_outcome"
             found.append(f"{item['outcome']} of zero in {item['rows']} row{'' if item['rows'] == 1 else 's'}."
-                         if item["code"] == "zero_outcome" else c["finding"])
-            kept.append(c["details"].get("without_figures") or found[-1])
+                         if zero else c["finding"])
+            kept.append(found[-1] if zero else c["details"].get("without_figures") or found[-1])
         elif not table.problems or c["check"] == "structure.outcome_spike":
             found.append(c["finding"])      # with problems, they say the others' with the row
     if len(found) == 1:
