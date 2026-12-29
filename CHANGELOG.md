@@ -195,6 +195,12 @@ have the details. All data in the repo is synthetic.
   region in `exclude_geo_weeks`, `event_geo_weeks` or a test showed up only when
   the fit refused it. The check now says "not ready" and names it. The grades
   don't change, since nothing is wrong with the data.
+- **A Robyn fit stops before R starts on a column name Robyn can't use,** such
+  as `Dépenses TV` or `Chiffre d'affaires`. It takes only letters (accents are
+  fine), digits, dots and underscores, with a letter first. A space used to end
+  in an R error. An apostrophe or a hyphen ended in one that blamed the dates,
+  or said that the column wasn't in the data. The message now names the column
+  and suggests a name that works.
 
 ### Added
 

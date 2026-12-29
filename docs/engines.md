@@ -565,7 +565,11 @@ reads the same CSV as the other examples. The config has the same shape as the P
 `target_column`, `channel_columns`, `control_columns`, `holdout`,
 `calibration`). Each spend column needs its own channel name: Robyn models
 every column separately, and the results hold one spend and one return per
-channel. Robyn models one national series, so a `geo_column` is summed
+channel. A column name has to start with a letter and hold only letters
+(accents are fine), digits, dots and underscores. Robyn can't use
+`Dépenses TV` or `Chiffre d'affaires`, so the fit stops before R starts and
+names the column. The region column can have any name, since R never reads
+it. Robyn models one national series, so a `geo_column` is summed
 by date, with a note in the export. `model_spec` takes Robyn's options:
 `adstock` (`geometric`, `weibull_cdf`, `weibull_pdf`), `hyperparameters`
 ranges per spend column (or `"*"` for all; sensible defaults otherwise),
