@@ -65,6 +65,11 @@ it checks that:
 4. the transformer's `forward()` uses the new numbers, and `inverse()` undoes it;
 5. the weeks the fix treats as held out are the weeks Meridian's own holdout masks.
 
+Before these it runs the data check every fit command runs, and stops when the data aren't
+ready. If you copy this example for your own data, keep that call: it is what catches a missing
+week or a mistyped figure. `--skip-check "<reason>"` works as it does for
+[the fit commands](../../docs/commands.md#the-check-before-every-fit).
+
 A failed check stops that fit before sampling. The results go in `train_only_scaling.json`
 beside the export, before the export is made. The exporter reads it: when every check passed
 and the model's own scaling is the training weeks' numbers in the file, the export says

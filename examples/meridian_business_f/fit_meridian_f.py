@@ -31,6 +31,9 @@ What it does, in order:
    transformer's class in this process only: after Meridian computes its two
    numbers, they are replaced by the same numbers over the training weeks.
    The exporter reads the record of it (step 7) and says it was applied.
+   Before this step it checks the data, as every fit command does, and stops
+   when it isn't ready. --skip-check "<reason>" fits anyway where a fit command
+   would, and the reason is saved with the model.
 4. Checks the fix before any sampling, and stops if a check fails:
    a. without the fix, numpy reproduces Meridian's own mean and stdev, so
       the patch replaces the right numbers;
@@ -449,6 +452,7 @@ def set_seasonal_controls(config: dict, args) -> None:
 
 
 def run(args) -> int:
+    from rapid_mmm import data_check
     from rapid_mmm import meridian_export as mx
     from rapid_mmm.checkout import require_checkout
     from rapid_mmm.textfiles import write_text
@@ -459,6 +463,8 @@ def run(args) -> int:
     config = load_config()
     set_sampling(config, args)
     set_seasonal_controls(config, args)
+    checked = None if args.export_only else data_check.before_fit(
+        CONFIG, config, extra="meridian", command="fit_meridian_f.py", skip=args.skip_check)
     mask = train_mask(week_dates(csv_path), config["holdout"])
     spec = config.setdefault("model_spec", {})
     if args.knots:
@@ -550,6 +556,7 @@ def run(args) -> int:
             mx.stamp_fingerprint(out, config["csv_path"])
             mx.stamp_spend_range(out, config)
             mx.record_fit_identity(out, saved, config)
+            data_check.stamp(out, checked)
             mx.write_profile(out, config, data)
             mx.record_run(out, engine="meridian", config=config, action="fit")
             record["export"] = "written"
@@ -576,6 +583,8 @@ def run(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from rapid_mmm import data_check
+
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--label", required=True,
                    help=("export folder name: meridian_fit (data/business_f/meridian_fit/, the "
@@ -591,6 +600,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seasonal-controls", type=int, metavar="PAIRS",
                    help="yearly Fourier pairs added as controls, instead of the config's 0 (hb and "
                         "PyMC-Marketing use 2 on business F)")
+    p.add_argument(data_check.OPTION, metavar="REASON", help=data_check.HELP)
     p.add_argument("--export-only", metavar="MODEL",
                    help="re-export a saved model (model.binpb) instead of fitting")
     args = p.parse_args(argv)
@@ -600,8 +610,9 @@ def main(argv: list[str] | None = None) -> int:
         p.error(f"--tune must be at least 1; got {args.tune}.")
     if args.seasonal_controls is not None and not 0 <= args.seasonal_controls <= 26:
         p.error(f"--seasonal-controls must be from 0 to 26; got {args.seasonal_controls}.")
-    if args.export_only and not (args.target_accept is args.tune is args.seasonal_controls is None):
-        p.error("--target-accept, --tune and --seasonal-controls change a fit; --export-only doesn't fit.")
+    if args.export_only and not (args.target_accept is args.tune is args.seasonal_controls is args.skip_check is None):
+        p.error("--target-accept, --tune, --seasonal-controls and --skip-check change a fit; "
+                "--export-only doesn't fit.")
     return run(args)
 
 

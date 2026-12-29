@@ -1,4 +1,5 @@
-"""The six groups of data-readiness checks (docs/fitting_plans/phase2_diagnosis.md).
+"""The seven groups of data-readiness checks. Six are in
+docs/fitting_plans/phase2_diagnosis.md, and the seventh is ``contents``.
 
 Every check returns ``{"check", "status", "finding", "entries", "details"}``;
 status is "pass", "warn", "block" or "not applicable". Thresholds are the
@@ -17,7 +18,8 @@ import pandas as pd
 from .. import competitors, data_file
 from ..errors import UserValueError
 from ..knowledge import signals
-from . import anomalies, count, panel, questionnaire, readout
+from . import anomalies, contents, count, panel, questionnaire, readout
+from . import result as _c
 
 # ------------------------------------------------------------- thresholds
 HISTORY_BLOCK, HISTORY_RECOMMENDED, HISTORY_IDEAL = 52, 104, 156   # given in the request
@@ -60,11 +62,6 @@ def _label(name: str) -> str:
     return _LABELS.get(name) or label(name)
 
 
-def _c(check: str, status: str, finding: str, entries=(), **details) -> dict:
-    return {"check": check, "status": status, "finding": finding, "entries": list(entries),
-            "details": details}
-
-
 @dataclass
 class Panel:
     df: pd.DataFrame
@@ -83,12 +80,16 @@ class Panel:
     readiness: questionnaire.Readiness = field(default_factory=questionnaire.Readiness)
     # channel -> the data's columns added into it (one or several)
     members: dict[str, list[str]] = field(default_factory=dict)
+    # the file's own figures of a column whose name a channel's total took in df
+    own: dict[str, pd.Series] = field(default_factory=dict)
     # config key -> names it declares that aren't columns in the data
     not_columns: dict[str, list[str]] = field(default_factory=dict)
     # a Meridian config's media and treatments with no spend column
     no_spend: list[str] = field(default_factory=list)
     # what every engine refuses the file for (data_file), with the row
     problems: list[UserValueError] = field(default_factory=list)
+    # "money" or "count" where a Meridian config's kpi_type says it
+    kpi_kind: str | None = None
 
     @property
     def national(self) -> bool:
@@ -108,6 +109,35 @@ class Panel:
         return sorted(self.df[self.date].unique())
 
 
+def spend_columns(cfg: dict) -> dict[str, list[str]]:
+    """{channel: its spend columns}, from a config's channel_columns (column
+    -> channel, or a list) and its creatives' spend columns."""
+    cols = cfg.get("channel_columns") or {}
+    cols = cols if isinstance(cols, dict) else {c: c for c in cols}
+    groups: dict[str, list[str]] = {}
+    for col, name in cols.items():
+        groups.setdefault(name, []).append(col)
+    for col, spec in ((cfg.get("creatives") or {}).get("spend_columns") or {}).items():
+        groups.setdefault(spec[0] if isinstance(spec, list) else spec, []).append(col)
+    return groups
+
+
+def add_up(df: pd.DataFrame, groups: dict[str, list[str]]) -> dict[str, pd.Series]:
+    """Put each channel's spend in ``df`` under the channel's name: its
+    columns added up, all before any is written, since a channel can have the
+    name of a column. Returns the figures of the columns written over.
+
+    The total is empty wherever any one of its columns is: structure.values
+    then counts the row as missing. With pandas' default (and min_count=1, as
+    here before v0.12) an empty value in one of several columns was added as 0
+    and the check passed."""
+    totals = {name: df[cols].sum(axis=1, skipna=False) for name, cols in groups.items() if cols != [name]}
+    own = {name: df[name].copy() for name in totals if name in df.columns}
+    for name, total in totals.items():
+        df[name] = total
+    return own
+
+
 def load(config: str | Path, *, experiments: str | Path | None = None,
          currency: str | None = None, readiness: str | Path | bool | None = None) -> Panel:
     """An hb-style config: csv_path (relative to the config), date_column,
@@ -120,6 +150,7 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
     cfg_path = Path(config)
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     no_spend: list[str] = []
+    kpi_kind = {"revenue": "money", "non_revenue": "count"}.get(cfg.get("kpi_type"))
     if "coord_to_columns" in cfg:                       # a Meridian config
         cc = cfg["coord_to_columns"]
         # Reach-and-frequency channels have their own spend keys; before
@@ -133,25 +164,13 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
                "channel_columns": spend, "control_columns": cc.get("controls") or []}
     table = data_file.look(data_file.find(cfg_path, cfg["csv_path"]), data_file.roles(cfg))
     df = table.frame()
-    cols = cfg.get("channel_columns") or {}
-    cols = cols if isinstance(cols, dict) else {c: c for c in cols}
-    groups: dict[str, list[str]] = {}
-    for col, name in cols.items():
-        groups.setdefault(name, []).append(col)
-    for col, spec in ((cfg.get("creatives") or {}).get("spend_columns") or {}).items():
-        groups.setdefault(spec[0] if isinstance(spec, list) else spec, []).append(col)
+    groups = spend_columns(cfg)
     controls = list(cfg.get("control_columns") or [])
     geo = table.region
     if not geo:                             # refused before 0.12.3
         geo = NATIONAL
         df[geo] = "national"
-    # A channel's spend is its columns added up, and it is empty wherever any
-    # one of them is: structure.values then counts the row as missing. With
-    # pandas' default (and min_count=1, as here before v0.12) an empty value
-    # in one of several columns was added as 0 and the check passed.
-    for name, members in groups.items():
-        if members != [name]:
-            df[name] = df[members].sum(axis=1, skipna=False)
+    own = add_up(df, groups)
     diag = cfg.get("diagnosis") or {}
     if experiments is None:
         cand = cfg_path.parent.parent / "experiments"
@@ -175,8 +194,9 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
                                                 for k in ("drivers", "mediators", "monthly")}}
     absent = {k: [c for c in v if c not in df.columns] for k, v in declared.items()}
     return Panel(not_columns={k: v for k, v in absent.items() if v}, no_spend=no_spend, problems=table.problems,
+                 kpi_kind=kpi_kind,
                  df=df, date=cfg["date_column"], geo=geo, outcome=cfg["target_column"],
-                 channels=list(groups), controls=controls, members={k: list(v) for k, v in groups.items()},
+                 channels=list(groups), controls=controls, members={k: list(v) for k, v in groups.items()}, own=own,
                  currency=cfg_currency or rd.currency,
                  drivers=merge(base_drivers, rd.drivers),
                  declared_drivers=merge(diag.get("drivers") or [], rd.drivers),
@@ -296,7 +316,11 @@ def structure(p: Panel) -> list[dict]:
 
     used = [p.outcome] + p.channels + p.controls
     nan = {c: int(df[c].isna().sum()) for c in used if c in df.columns and df[c].isna().any()}
-    neg = {c: int((df[c] < 0).sum()) for c in p.channels if (df[c] < 0).any()}
+    # A negative figure in one of a channel's columns, which their total can hide.
+    below = {c: {m: rows for m in p.members.get(c) or [c]
+                 if m in df.columns and (rows := p.own.get(m, df[m]) < 0).any()} for c in p.channels}
+    neg = {c: int(np.logical_or.reduce(list(cols.values())).sum()) for c, cols in below.items() if cols}
+    below_in = {c: {m: int(rows.sum()) for m, rows in below[c].items()} for c in neg if len(p.members.get(c) or [c]) > 1}
     bad_y, neg_y = int((df[p.outcome] <= 0).sum()), int((df[p.outcome] < 0).sum())
     # For a channel made of several columns, which of them the values are
     # missing from: the channel's own name isn't a column the reader has.
@@ -304,13 +328,12 @@ def structure(p: Panel) -> list[dict]:
                     if m != c and m in df.columns and df[m].isna().any()} for c in nan}
     parts_of = {c: v for c, v in parts_of.items() if v}
 
-    def _where(c: str, k: int) -> str:
-        cols = parts_of.get(c)
+    def _where(c: str, k: int, cols: dict[str, int] | None) -> str:
         return (f"{_label(c)} ({k}: " + ", ".join(f"{n} in column {m}" for m, n in cols.items()) + ")"
                 if cols else f"{_label(c)} ({k})")
     if nan or neg or bad_y:
-        parts = ([f"empty values in {', '.join(_where(c, k) for c, k in nan.items())}"] if nan else []) + \
-                ([f"negative spend in {', '.join(f'{_label(c)} ({k})' for c, k in neg.items())}"] if neg else []) + \
+        parts = ([f"empty values in {', '.join(_where(c, k, parts_of.get(c)) for c, k in nan.items())}"] if nan else []) + \
+                ([f"negative spend in {', '.join(_where(c, k, below_in.get(c)) for c, k in neg.items())}"] if neg else []) + \
                 ([f"negative {p.outcome} in {count(neg_y, 'row')}"] if neg_y else []) + \
                 ([f"{p.outcome} of zero in {count(bad_y - neg_y, 'row')}"] if bad_y > neg_y else [])
         out.append(_c("structure.values", "block", "Bad values: " + "; ".join(parts) + ".",
@@ -349,7 +372,13 @@ def structure(p: Panel) -> list[dict]:
         # The checks above look at the outcome, spend and controls. Every engine
         # also refuses an empty population, say, so the check can't pass it.
         out.append(_c("structure.file", "block", " ".join(e.what for e in p.problems)))
-    return out
+    return out + contents.blocking(p)
+
+
+def contents_check(p: Panel, structure: list[dict]) -> list[dict]:
+    """What is inside the file: the rules that warn (``contents``)."""
+    dark = next(c["details"].get("longest_dark_run") or {} for c in structure if c["check"] == "structure.zero_spend")
+    return contents.warnings(p, dark=dark, short_history=HISTORY_RECOMMENDED, label=_label)
 
 
 # ------------------------------------------------------------- 2. anomalies
@@ -363,9 +392,9 @@ def anomaly_check(p: Panel) -> list[dict]:
     if df[p.geo].nunique() < 2:
         reason = (("the data are national" if p.geo == NATIONAL else "the data have one region")
                   + ", and the rule compares each region with the others in the same week")
-        return [_c("anomalies", "warn",
-                   f"The anomaly check couldn't run: {reason}. No anomalous week has been looked for: plot "
-                   f"{_label(p.outcome)} by week and check any jump against the business's records.",
+        return [_c("anomalies", "not applicable",
+                   "There is one series, so no other region to compare a week with. Each week is compared with the "
+                   "ones around it instead (contents.outcome).",
                    ran=False, reason=reason, empty={}, outcome_not_positive=0)]
     # The rule regresses the outcome on the drivers, so it can't run with an
     # empty value in any of them. Which of the two answers it gives depends

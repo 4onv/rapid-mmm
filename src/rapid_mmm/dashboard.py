@@ -771,7 +771,7 @@ def _build_payload(ms: ModelSet, model_labels: dict, inputs: "Run | None", sourc
                             if inputs and inputs.synthetic else None)
     payload["data_notes"] = (_run_notes({"notes": inputs.notes, "translations": inputs.translations},
                                         payload["labels"]["channels"]) if inputs else [])
-    add_health_text(per_model, payload["labels"])
+    add_health_text(per_model, payload["labels"], inputs)
     payload["evidence"] = evidence_payload(ms, payload["labels"], made)
     if comparison:
         # The intro names the models on this page, by the page's labels. It
@@ -801,12 +801,12 @@ def _build_payload(ms: ModelSet, model_labels: dict, inputs: "Run | None", sourc
         # The Geo picker's names: the run file's region names, as in the report.
         payload["geo_labels"] = {g: _region_label(inputs.region_labels if inputs else None, g, inputs)
                                  for g in geos}
-        payload["geo_payloads"] = {g: geo_payload(ms, g, payload["labels"], limits, made) for g in geos}
+        payload["geo_payloads"] = {g: geo_payload(ms, g, payload["labels"], limits, made, inputs) for g in geos}
     return payload
 
 
 def geo_payload(ms: ModelSet, geo: str, labels: dict, channel_limits: dict | None = None,
-                made: Made | None = None) -> dict:
+                made: Made | None = None, inputs: "Run | None" = None) -> dict:
     """The per-model sections and takeaways for one geo, for the page's geo
     selector: each geo-level model's own curves, spend and synergy there.
     Models without that geo are left out; the comparison stays national.
@@ -817,7 +817,7 @@ def geo_payload(ms: ModelSet, geo: str, labels: dict, channel_limits: dict | Non
     out = {"models": list(sub.models), "labels": labels, "compare": None,
            "per_model": {m: model_payload(r, ms.model_health(m), channel_limits, made, (geo, m))
                          for m, r in sub.models.items()}}
-    add_health_text(out["per_model"], labels)
+    add_health_text(out["per_model"], labels, inputs)
     out["takeaways"] = takeaways(sub, out)
     out["limit_notes"] = limit_notes(out["per_model"], labels)
     return out
@@ -832,16 +832,18 @@ def limit_notes(per_model: dict, labels: dict) -> dict:
             for m, pm in per_model.items()}
 
 
-def add_health_text(per_model: dict, labels: dict) -> None:
+def add_health_text(per_model: dict, labels: dict, inputs: "Run | None" = None) -> None:
     """The health tab's sentences with channel and model names as labels
     (the run file's, else ``label``): warnings, check messages and notes,
     beside the tools' own health block, which stays as the tools give it."""
+    def region(g: str) -> str:
+        return _region_label(inputs.region_labels if inputs else None, g, inputs)
     for pm in per_model.values():
         h = pm["health"]
         pm["health_text"] = {
             "warnings": [say(w, labels) for w in h.get("warnings") or []],
             # The data check's record has the reason someone typed, shown as typed.
-            "checks": [data_check.sentence(c["record"], channels=labels.get("channels")) if c.get("record")
+            "checks": [data_check.sentence(c["record"], channels=labels.get("channels"), region=region) if c.get("record")
                        else say(c.get("message") or "", labels) for c in h.get("checks") or []],
             "notes": [say(n, labels) for n in ([h["notes"]] if isinstance(h.get("notes"), str)
                                                else h.get("notes") or [])],

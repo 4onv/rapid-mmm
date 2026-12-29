@@ -47,6 +47,18 @@ have the details. All data in the repo is synthetic.
   outcome** in the geo data, with the same message as a fit. Analysing a test
   also makes the checks designing one already made: one row per region and
   week, dates a week apart, and plain numbers.
+- **A week larger than all the others put together stops the fit.** A week of
+  business F's social spend typed as 5,145,330 for 5,144.33 passed the data
+  check and every engine. Now a week that large stops the fit, for a channel's
+  spend and for the outcome, by region or on national data, and the message
+  gives the column, the region, the date and the row. If the spend is real,
+  `--skip-check "<reason>"` fits anyway. An outcome that large can't be
+  skipped, since the model would mostly describe that one week. A report stops
+  on such a week too, and grades are capped at D. The report now also checks
+  the spend columns of creatives, which it used to leave out.
+- **A model fitted with `--skip-check` can be reported.** The report stopped on
+  the same problem in its weekly data, so the reason never reached the health
+  slide. It now builds when every model in the run was fitted past that problem.
 - **Files that only looked wrong are read.** Empty rows at the end are
   skipped, with a note. Dates with a midnight time (`2023-01-02 00:00:00`)
   are read as dates, and a number followed by a no-break space, which Excel
@@ -82,20 +94,41 @@ have the details. All data in the repo is synthetic.
   models left no weeks out.
   On sample A, Robyn doesn't beat the forecast; its verdict was already
   "Usable with caution".
+- **A channel with the same name as another channel's column could get the wrong
+  grade,** too high or too low, in 0.10.0 to 0.12.3. With `tv_spend` as channel
+  `tv` and a column `tv` as channel `olv`, the data check read TV's spend for
+  `olv`, and the grades use that check. Fitted returns weren't affected. If one
+  of your channels has the name of another channel's column, run `grade_models`
+  again.
 - **A French dashboard with a no-media forecast showed its comparison summary
   in English**, because the forecast's sentence had no translation.
+
+### Added
+
+- **The data check looks for figures that seem wrong,** and warns about:
+  - a week of spend far above the rest of its column;
+  - weeks of zero spend inside a channel that is nearly always on, when the gap
+    is over twice as long as its others;
+  - a channel that starts or stops abruptly;
+  - an outcome and spend that don't seem to be in the same units;
+  - on national data, a week of the outcome far from the weeks around it. The
+    check used to say that it couldn't look for those.
+
+  A fit prints the first of these too and goes on, and a scheduled refresh
+  writes it to its `summary.txt`. [The rules](docs/data_requirements.md), and
+  [what they can miss](docs/commands.md#what-the-check-can-miss).
 
 ### Changed
 
 - **The data check runs before every fit,** in every engine and in the ARIMA
   benchmark, and a problem it blocks on stops the fit. It took about 1.4
   seconds on business F. To fit anyway on a short history, on weeks with an
-  outcome of zero, or (PyMC-Marketing only) with a channel that has no
-  spend, add `--skip-check "<reason>"`. The reason is saved with the model
-  and shown, as you typed it, on the report's model health slide and the
-  dashboard, and the model is at best "Usable with caution". Nothing gets
-  past a file the engines can't read
-  right, such as one with negative spend.
+  outcome of zero, on one very large week of spend, or (PyMC-Marketing only)
+  with a channel that has no spend, add `--skip-check "<reason>"`. The reason
+  is saved with the model and shown, as you typed it, on the report's model
+  health slide and the dashboard, and the model is at best "Usable with
+  caution". Nothing gets past a file the engines can't read right, such as one
+  with negative spend.
 - **`rapid-mmm schedule add --skip-check` takes a reason too,** and gives it
   to every fit. A schedule set up with the old flag stops before fitting and
   says how to set it up again with a reason.

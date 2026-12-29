@@ -228,6 +228,20 @@ def driver(tmp_path, monkeypatch):
     return driver
 
 
+@pytest.fixture
+def copied(driver, tmp_path, monkeypatch):
+    """The driver in a folder of its own, with its config and its data, since
+    a fit reads them for the data check."""
+    config = {**driver.load_config(), "csv_path": "meridian_weekly.csv"}
+    (tmp_path / "meridian_f.json").write_text(json.dumps(config), encoding="utf-8")
+    data = tmp_path / "data" / "business_f"
+    data.mkdir(parents=True)
+    (data / "weekly.csv").write_bytes((driver.F / "weekly.csv").read_bytes())
+    for name, value in (("ROOT", tmp_path), ("F", data), ("CONFIG", tmp_path / "meridian_f.json")):
+        monkeypatch.setattr(driver, name, value)
+    return driver
+
+
 @pytest.mark.parametrize("folder", ["trial", "elsewhere/deeper/trial"])
 def test_the_data_note_names_the_source_from_the_repositorys_root(tmp_path, driver, folder):
     """Never relative to the output folder: that raises when the two are on
@@ -240,7 +254,7 @@ def test_the_data_note_names_the_source_from_the_repositorys_root(tmp_path, driv
 
 
 @pytest.mark.parametrize("leaky", [False, True])
-def test_the_business_f_driver_writes_the_file_before_it_exports(tmp_path, monkeypatch, driver, leaky):
+def test_the_business_f_driver_writes_the_file_before_it_exports(tmp_path, monkeypatch, copied, leaky):
     """The exporter can only read the file if it is there by then, and an
     earlier fit's file in the same folder must be replaced by then."""
     out = tmp_path / "trial"
@@ -251,16 +265,16 @@ def test_the_business_f_driver_writes_the_file_before_it_exports(tmp_path, monke
     def export(mmm, args, **kw):
         seen.update(json.loads((Path(args.out) / "train_only_scaling.json").read_text(encoding="utf-8")))
     monkeypatch.setattr(mx, "_export", export)
-    assert driver.run(Namespace(label="trial", leaky=leaky, knots=None, export_only=None,
+    assert copied.run(Namespace(label="trial", leaky=leaky, knots=None, export_only=None, skip_check=None,
                                 target_accept=0.95, tune=None, seasonal_controls=2)) == 0
     assert seen["leaky"] is leaky and "scaling" in seen and seen["seasonal_controls"] == 2
-    assert seen["sampling"] == {**driver.load_config()["sampling"], "target_accept": 0.95}
+    assert seen["sampling"] == {**copied.load_config()["sampling"], "target_accept": 0.95}
     final = json.loads((out / "train_only_scaling.json").read_text(encoding="utf-8"))
     assert final["export"] == "written" and final["scaling"] == seen["scaling"]
     assert final["model_sha256"] == seen["model_sha256"] == hashlib.sha256(b"this fit\r\n").hexdigest()
 
 
-def test_the_business_f_driver_writes_and_keeps_the_data_profile(tmp_path, monkeypatch, driver):
+def test_the_business_f_driver_writes_and_keeps_the_data_profile(tmp_path, monkeypatch, copied):
     """It runs the fit command's steps itself, so a step added there is easy
     to miss here (0.12.2: data_profile.json)."""
     done = []
@@ -269,9 +283,9 @@ def test_the_business_f_driver_writes_and_keeps_the_data_profile(tmp_path, monke
     monkeypatch.setattr(mx, "read_data", lambda config: (done.append("read"), b"the data")[1])
     monkeypatch.setattr(mx, "write_profile", lambda out, config, raw: done.append((Path(out), raw)))
     run = Namespace(label="trial", leaky=False, knots=None, export_only=None, target_accept=None, tune=None,
-                    seasonal_controls=None)
+                    seasonal_controls=None, skip_check=None)
     out = tmp_path / "trial"
-    assert driver.run(run) == 0
+    assert copied.run(run) == 0
     assert done == ["read", "fit", "identity", (out, b"the data")]
 
     run.export_only = str(out / "model.binpb")
@@ -282,22 +296,22 @@ def test_the_business_f_driver_writes_and_keeps_the_data_profile(tmp_path, monke
     monkeypatch.setattr(mx, "_export", lambda *a, **k: (out / "data_profile.json").unlink())   # as write_export does
     kept = []
     monkeypatch.setattr(mx, "carry_forward", lambda *a, **k: (kept.append(k["profile"]), ([], ""))[1])
-    assert driver.run(run) == 0 and kept == [mine]
+    assert copied.run(run) == 0 and kept == [mine]
 
 
 @pytest.mark.parametrize("case", ["another model", "a file with no model recorded"])
-def test_a_re_export_of_a_model_the_file_isnt_about_is_refused(tmp_path, monkeypatch, driver, case):
+def test_a_re_export_of_a_model_the_file_isnt_about_is_refused(tmp_path, monkeypatch, copied, case):
     """The driver patches the scaling before it loads a model, so on a
     re-export every model scales like the file, a leaky one included: only
     the model's fingerprint tells whose file it is."""
     run = Namespace(label="trial", leaky=False, knots=None, export_only=None, target_accept=None, tune=None,
-                    seasonal_controls=None)
-    assert driver.run(run) == 0
+                    seasonal_controls=None, skip_check=None)
+    assert copied.run(run) == 0
     file, model_path = tmp_path / "trial" / "train_only_scaling.json", tmp_path / "trial" / "model.binpb"
     exported = []
     monkeypatch.setattr(mx, "_export", lambda *a, **k: exported.append(1))
     run.export_only = str(model_path)
-    assert driver.run(run) == 0 and exported == [1]              # its own model is fine
+    assert copied.run(run) == 0 and exported == [1]              # its own model is fine
     if case == "another model":
         run.export_only = str(tmp_path / "leaky.binpb")
         Path(run.export_only).write_bytes(b"another fit")
@@ -306,5 +320,5 @@ def test_a_re_export_of_a_model_the_file_isnt_about_is_refused(tmp_path, monkeyp
         del record["model_sha256"]
         file.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(SystemExit, match="isn't known to be the model"):
-        driver.run(run)
+        copied.run(run)
     assert exported == [1]

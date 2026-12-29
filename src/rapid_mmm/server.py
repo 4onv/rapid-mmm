@@ -862,8 +862,10 @@ def diagnose_data(config: str, experiments: str | None = None, currency: str | N
 
     `config` is a fit config (hb, PyMC-Marketing or Meridian format; an
     optional "diagnosis" block names drivers such as OSA, declared mediators
-    and monthly columns). Six groups of checks: structure (weekly cadence,
-    history length, currency, gaps, duplicates, long dark runs), anomalies
+    and monthly columns). Seven groups of checks: structure (weekly cadence,
+    history length, currency, gaps, duplicates, long dark runs), figures that
+    look wrong (a week far from its own history, spend that stops or starts,
+    money and spend in different units), anomalies
     after the known drivers, identifiability per channel, collinearity in
     plain words, confounding risks (demand-following channels, controls that
     sit between media and sales) and registered experiments' readouts. Each

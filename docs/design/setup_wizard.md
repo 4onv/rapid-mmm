@@ -43,7 +43,7 @@ I read every screen of this slice against `origin/main` at `6657fb9`.
 | Issues marked serious, moderate or minor | The check has `block`, `warn`, `pass` and `not applicable` | "Fix first", "Weigh", "Passed", "Not checked" |
 | "Why it matters" and "Suggested" per issue | One sentence per finding | That sentence |
 | "12 weeks held back", missing Canadian holidays, spotting promotions | Not in the check | Left out |
-| Checks on any file | National data (no region column) is checked, except for anomalous weeks, which need regions to compare | The same |
+| Checks on any file | National data (no region column) is checked too, each week of the outcome against the weeks around it | The same |
 | "We'll connect Rapid MMM" to seven AI tools | `connect` knows Claude Desktop, Claude Code, Cursor and Antigravity | The last screen shows the command for those. The others are told there is no connection yet |
 | Google account | Nothing uses one | Left out |
 | Google Fonts | They contact Google on every load | Inter, from the copy already in the package |

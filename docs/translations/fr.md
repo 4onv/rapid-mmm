@@ -1,6 +1,6 @@
 # Review checklist: Français (`fr`)
 
-Written by `scripts/translations.py`; don't edit it here. 0 of 1899 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
+Written by `scripts/translations.py`; don't edit it here. 0 of 1902 texts are reviewed. The rest are machine drafts that need a native speaker, and the report's and the dashboard's footers say so.
 
 ## How to review
 
@@ -1170,6 +1170,9 @@ Written by `scripts/translations.py`; don't edit it here. 0 of 1899 texts are re
 | draft | `a17.data_check_this` | `` This model was fitted although the check found a problem in its data: {problem}. Reason given: "{reason}". Read its results with caution. `` | `` Ce modèle a été ajusté alors que le contrôle avait trouvé un problème dans ses données : {problem}. Raison donnée : « {reason} ». Lisez ses résultats avec prudence. `` |
 | draft | `a17.data_check_history` | `` only {n, plural, one {# week} other {# weeks}} of history, too few to tell the season from media `` | `` seulement {n, plural, one {# semaine} other {# semaines}} d'historique, trop peu pour distinguer la saison de l'effet des médias `` |
 | draft | `a17.data_check_no_spend` | `` no spend in any week for {channels} `` | `` aucune dépense, quelle que soit la semaine, pour {channels} `` |
+| draft | `a17.data_check_spend` | `` {channel} spend `` | `` dépenses {channel} `` |
+| draft | `a17.data_check_spend_in` | `` {channel} spend in {region} `` | `` dépenses {channel} (région : {region}) `` |
+| draft | `a17.data_check_spike` | `` {spend}, where one week is larger than all the others put together `` | `` {spend}, où une semaine dépasse le total de toutes les autres `` |
 | draft | `a17.data_check_zero` | `` {outcome} of zero in {n, plural, one {# row} other {# rows}} `` | `` {outcome} nul sur {n, plural, one {# ligne} other {# lignes}} `` |
 | draft | `a17.definition` | `` What each verdict means, in version {version}. ``<br>a link to the page that defines them | `` Ce que signifie chaque verdict, dans la version {version} (page en anglais). `` |
 | draft | `a17.media` | `` Against no media: `` | `` Face à une prévision sans médias : `` |

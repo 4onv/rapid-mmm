@@ -947,7 +947,9 @@ def grade_dataset(diagnosis_config: str | Path, models: Mapping[str, Mapping], *
     flags = data_flags(diag, swaps)
     # v0.12: a blocking data finding leaves the other data checks "not
     # applicable", so nothing data-based fires; the findings cap every grade.
-    blocked = [c for c in diag["checks"] if c["status"] == "block"]
+    # grades.json keeps no week's spend or outcome, so a spike is named without its figure.
+    blocked = [{"check": c["check"], "finding": c["details"].get("without_figures") or c["finding"]}
+               for c in diag["checks"] if c["status"] == "block"]
     blocked_why = "; ".join(c["finding"].rstrip(".") for c in blocked) or None
     boot: dict = {}            # (model, channel) -> resampled (roi grades, curve grades)
 
@@ -1228,8 +1230,7 @@ def grade_dataset(diagnosis_config: str | Path, models: Mapping[str, Mapping], *
                                         "curve_grade": full[ch].get("curve_grade")}
     return {"dataset": diag["data"]["config"], "rules": RULES, "reads_truth": False,
             "buying_limits": limits, **({"exclusions": excluded} if excluded else {}),
-            **({"data_blocked": [{"check": c["check"], "finding": c["finding"]} for c in blocked]}
-               if blocked else {}),
+            **({"data_blocked": blocked} if blocked else {}),
             "healthy_models": healthy, "not_assessed": not_assessed, "models": out_models,
             "headline": headline, "raise_ranking": ranking,
             "flagged_pairs": sorted([sorted(p) + [w] for p, w in {

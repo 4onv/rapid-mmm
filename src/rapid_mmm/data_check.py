@@ -3,9 +3,10 @@
 Every fit command calls ``before_fit`` first. A file no engine can read stops
 the fit with the reader's own message (``data_file``). So does anything else
 the check blocks, unless the command was given ``--skip-check "<reason>"``
-and every blocking finding is one of three a fit can still run on: under a
-year of history, an outcome of zero in some weeks, and, in the engines that
-can fit one (``NO_SPEND_FITS``), a channel that never spends. The reason
+and every blocking finding is one of four a fit can still run on: under a
+year of history, an outcome of zero in some weeks, one week of spend larger
+than all the others put together, and, in the engines that can fit one
+(``NO_SPEND_FITS``), a channel that never spends. The reason
 and the findings are then written into the export (``data_check`` in
 model_info.json), the model can't read better than "Usable with caution"
 (``with_check``), and the report's health slide and the dashboard say why
@@ -18,7 +19,7 @@ and is imported when a fit starts.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -30,8 +31,12 @@ from .textfiles import write_text
 CHECK = "Data check"            # the health check's name
 MAX_REASON = 200
 OPTION = "--skip-check"
-HELP = ('fit although the data check found a problem, for one of three: under a year of history, an outcome of zero in '
-        'some weeks, or, with PyMC-Marketing, a channel that never spends. The reason ("new brand, only 40 weeks of '
+# How the two lines about the data begin: a scheduled refresh finds them by it.
+WARNS = "Note: the data check warns: "
+PAST = "Note: fitting although the data check found: "
+HELP = ('fit although the data check found a problem, for one of four: under a year of history, an outcome of zero in '
+        'some weeks, one week of spend larger than all the others put together, or, with PyMC-Marketing, a channel '
+        'that never spends. The reason ("new brand, only 40 weeks of '
         'sales") is saved with the model and shown in its report and dashboard')
 # hb scales a channel by its average spend and Robyn stops on a column that
 # never varies, so neither can fit one with no spend. Not tried with Meridian.
@@ -69,6 +74,10 @@ def _to_skip(check: Mapping, engine: str = "pymc") -> dict | None:
     d = check["details"]
     if check["check"] == "structure.history":
         return {"code": "history", "weeks": d["weeks"]}
+    if check["check"] == "structure.spend_spike":
+        series = list(dict.fromkeys((s["channel"], s["region"]) for s in d["spikes"]))
+        return {"code": "spend_spike", "channels": list(dict.fromkeys(c for c, _ in series)),
+                "series": [list(s) for s in series]}
     if check["check"] == "structure.zero_spend" and engine in NO_SPEND_FITS:
         return {"code": "no_spend", "channels": list(d["no_spend"])}
     if check["check"] == "structure.values" and d["outcome_negative"] < d["outcome_not_positive"] < d["rows"]:
@@ -84,7 +93,8 @@ def before_fit(config_path: str | Path, config: Mapping, *, extra: str, command:
 
     ``extra`` and ``command``: the engine's own. ``out``: where to write the
     whole check as diagnosis.json. Without it only the checks that can stop a
-    fit run: the others warn, and on many channels they take minutes."""
+    fit run, and the warning about a week of spend far above its own history,
+    which is quick: the others warn too, and on many channels take minutes."""
     reason = reason_of(skip)
     if not config.get("csv_path"):
         raise UserValueError(
@@ -98,9 +108,16 @@ def before_fit(config_path: str | Path, config: Mapping, *, extra: str, command:
         for problem in table.problems:
             raise problem
         require_extra(extra, command)
-    from .diagnose import DataNotReady, checks, diagnose
+    from .diagnose import DataNotReady, checks, contents, diagnose
 
-    found_all = checks.structure(checks.load(config_path, currency=currency, readiness=False))
+    panel = checks.load(config_path, currency=currency, readiness=False)
+    found_all = checks.structure(panel)
+
+    def name_high(besides=()) -> None:
+        high = contents.spend(panel, besides)
+        if high["status"] == "warn":
+            print(f"{WARNS}{high['finding']} The fit goes on.")
+
     if out:
         res = diagnose(config_path, currency=currency)
         Path(out).mkdir(parents=True, exist_ok=True)
@@ -110,35 +127,66 @@ def before_fit(config_path: str | Path, config: Mapping, *, extra: str, command:
         if reason:
             print(f"Note: {OPTION} wasn't needed, since the check found nothing that stops a fit. "
                   "The reason wasn't saved.")
+        name_high()
         return None
 
-    record, found = [], [_stop(e.what) for e in table.problems]
+    record, found, kept = [], [_stop(e.what) for e in table.problems], []
     for c in blocking:
         item = _to_skip(c, extra)
         if item:
             record.append(item)
             found.append(f"{item['outcome']} of zero in {item['rows']} row{'' if item['rows'] == 1 else 's'}."
                          if item["code"] == "zero_outcome" else c["finding"])
-        elif not table.problems:            # with problems, they say the same with the row
-            found.append(c["finding"])
+            kept.append(c["details"].get("without_figures") or found[-1])
+        elif not table.problems or c["check"] == "structure.outcome_spike":
+            found.append(c["finding"])      # with problems, they say the others' with the row
     if len(found) == 1:
         for problem in table.problems:
             raise problem
     may_skip = len(record) == len(found)
     if may_skip and reason:
         shown = "is saved with the benchmark" if extra == "arima" else "will be shown in the report and dashboard"
-        print(f"Note: fitting although the data check found: {' '.join(found)} Your reason {shown}: \"{reason}\"")
-        return {"reason": reason, "findings": found, "problems": record}
+        print(f"{PAST}{' '.join(found)} Your reason {shown}: \"{reason}\"")
+        name_high({(s["channel"], s["region"], s["date"]) for c in blocking if c["check"] == "structure.spend_spike"
+                   for s in c["details"]["spikes"]})
+        return {"reason": reason, "findings": kept, "problems": record}
+    where = "the benchmark" if extra == "arima" else "the model and shown in its report and dashboard"
+    skipping = f'{OPTION} "<reason>". The reason is saved with {where}.'
+    one = blocking[0]["check"] if len(found) == 1 else None
+    if one in ("structure.spend_spike", "structure.outcome_spike"):
+        spend = one == "structure.spend_spike"
+        raise DataNotReady(
+            what=f"{table.path}: {found[0][0].lower()}{found[0][1:]}",
+            why=contents.SPEND_WHY if spend else contents.OUTCOME_WHY,
+            next_step=(f"correct the figure and run this again. If the spend is real, add {skipping}" if spend
+                       else contents.OUTCOME_FIX))
     from .cli.connect import shell_word
 
     raise DataNotReady(
         what=f"the data check found a problem, so the fit didn't start: {' '.join(found)}",
         why="a model fitted on this data could give wrong returns.",
         next_step="fix the data and run this again." + (
-            f" rapid-mmm check {shell_word(str(config_path))} lists every finding. To fit anyway, add "
-            f'{OPTION} "<reason>". The reason is saved with '
-            + ("the benchmark." if extra == "arima" else "the model and shown in its report and dashboard.")
+            f" rapid-mmm check {shell_word(str(config_path))} lists every finding. To fit anyway, add {skipping}"
             if may_skip else ""))
+
+
+def went_past(check: Mapping, records: list[Mapping | None]) -> bool:
+    """Whether every one of these fits was made past all of this finding, with
+    a reason given. ``records``: each fit's ``data_check``, None without one."""
+    item, d = _to_skip(check), check["details"]
+    if not item or not records or any(d.get(k) for k in ("empty", "negative_spend", "outcome_negative")):
+        return False                    # an empty or negative value stops every fit
+
+    def covered(p: Mapping) -> bool:
+        """The same problem, in every channel, region or outcome it names here."""
+        if p["code"] != item["code"]:
+            return False
+        if item["code"] == "spend_spike":
+            return {tuple(s) for s in item["series"]} <= {tuple(s) for s in p["series"]}
+        if item["code"] == "no_spend":
+            return set(item["channels"]) <= set(p["channels"])
+        return item.get("outcome") == p.get("outcome")
+    return all(any(map(covered, (r or {}).get("problems") or [])) for r in records)
 
 
 def for_command(args, config: Mapping, extra: str, command: str) -> dict | None:
@@ -160,16 +208,22 @@ def stamp(out_dir: str | Path, record: Mapping | None) -> None:
 
 # --------------------------------------------------- what the reader is told
 
-def sentence(record: Mapping, model: str | None = None, channels: Mapping[str, str] | None = None) -> str:
+def sentence(record: Mapping, model: str | None = None, channels: Mapping[str, str] | None = None,
+             region: Callable[[str], str] = str) -> str:
     """What the check found and the reason given, in the active language, the
-    reason as it was typed. ``channels``: names to show for the data's own."""
-    said = []
+    reason as it was typed. ``channels`` and ``region``: names to show for the
+    data's own."""
+    said, names = [], channels or {}
     for p in record.get("problems") or []:
         if p["code"] == "history":
             said.append(i18n.t("a17.data_check_history", n=p["weeks"]))
         elif p["code"] == "no_spend":
-            said.append(i18n.t("a17.data_check_no_spend",
-                               channels=i18n.join([(channels or {}).get(c, c) for c in p["channels"]])))
+            said.append(i18n.t("a17.data_check_no_spend", channels=i18n.join([names.get(c, c) for c in p["channels"]])))
+        elif p["code"] == "spend_spike":
+            said.append(i18n.t("a17.data_check_spike", spend=i18n.join([
+                i18n.t("a17.data_check_spend", channel=names.get(c, c)) if g is None
+                else i18n.t("a17.data_check_spend_in", channel=names.get(c, c), region=region(g))
+                for c, g in p["series"]])))
         else:
             name = i18n.t("label.revenue").lower() if p["outcome"].lower() == "revenue" else p["outcome"]
             said.append(i18n.t("a17.data_check_zero", outcome=name, n=p["rows"]))

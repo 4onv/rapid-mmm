@@ -28,6 +28,11 @@ def count(n: int, word: str, many: str | None = None) -> str:
     return f"{n} {word if n == 1 else many or word + 's'}"
 
 
+def result(check: str, status: str, finding: str, entries=(), **details) -> dict:
+    """One check's result."""
+    return {"check": check, "status": status, "finding": finding, "entries": list(entries), "details": details}
+
+
 def summary(v: str, checks: list[dict]) -> list[str]:
     block = [c for c in checks if c["status"] == "block"]
     warn = [c for c in checks if c["status"] == "warn"]
@@ -55,12 +60,12 @@ def diagnose(config: str | Path, *, experiments: str | Path | None = None,
     p = ck.load(config, experiments=experiments, currency=currency, readiness=readiness)
     out = ck.structure(p)
     if any(c["status"] == "block" for c in out):
-        rest = [ck._c(g, "not applicable", "Fix the blocking structure findings first.")
-                for g in ("anomalies", "identifiability", "collinearity", "confounding", "experiments")]
+        rest = [result(g, "not applicable", "Fix the blocking structure findings first.")
+                for g in ("contents", "anomalies", "identifiability", "collinearity", "confounding", "experiments")]
         allc = out + rest
     else:
         dc = panel.checks(p.df, p.date, p.geo, p.channels, list(p.controls))
-        allc = (out + ck.anomaly_check(p) + ck.identifiability(p, dc) + ck.collinearity(p, dc)
+        allc = (out + ck.contents_check(p, out) + ck.anomaly_check(p) + ck.identifiability(p, dc) + ck.collinearity(p, dc)
                 + ck.confounding(p, dc) + ck.experiments(p))
     allc += ck.readiness_check(p)
     v = verdict(allc)
