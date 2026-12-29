@@ -244,6 +244,8 @@ diagnosis, fixes, evidence) are entries in the knowledge base,
 
 ## Client report
 
+- 2026-12-29 · Unreleased · The recommended test's regional spend panel must use the same mapped and creative columns as the report; otherwise a channel fitted per creative can disappear from test design (issue 142).
+- 2026-12-29 · Unreleased · Build channel spend from all its mapped and creative columns in one place; a reverse mapping from channel to column kept only the last creative's spend (business B). Keep these totals separate from the source data, since the channel's name can also be a source column.
 - 2026-12-11 · v0.11 · Browsers draw Inter about 2% wider than its metrics: pin each SVG line with `textLength` to the layout's width so HTML places text as the PDF does. [→](learnings/report.md#browsers-measure-inter-wider-than-its-own-metrics)
 - 2026-12-11 · v0.11 · Compare whole years: when a calendar year has under 52 weeks, use 52-week years counted back from the last week, labelled wherever they stand in for years (business C). [→](learnings/report.md#a-year-comparison-needs-whole-years)
 - 2026-12-11 · v0.11 · Run text rules on every business and check each render by eye before recording a snapshot (A, C and D found four problems E couldn't show). [→](learnings/report.md#check-generated-text-on-every-business-not-only-the-one-it-was-written-on)

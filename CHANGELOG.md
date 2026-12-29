@@ -16,6 +16,12 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
+- **The client report now counts all of a channel's spend columns**
+  ([issue 142](https://github.com/dataloton/rapid-mmm/issues/142)). For models
+  fitted per creative, the media investment, business context, spend
+  correlations, media calendar, channel deep dives and regional cost shares
+  now use each channel's total rather than the last column in the config.
+  The model's exported returns and whole-period figures are unchanged.
 - **A Robyn model could lose part of a channel's spend and return, and needs
   fitting again** ([issue 136](https://github.com/dataloton/rapid-mmm/issues/136)).
   This affects 0.6.0 to 0.12.3, and only a config that gives several columns

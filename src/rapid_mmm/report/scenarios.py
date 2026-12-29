@@ -26,6 +26,7 @@ from ..errors import InternalError, UserFacingError, require_extra
 from ..i18n import t
 from ..regions import unknown_words
 from ..results import quantile
+from .data import channel_spend
 
 # Fixed before any engine's optimum was computed (DECISIONS, 2026-12-12).
 HOLD = 0.05          # a change within +-5% of current spend is "hold"
@@ -465,14 +466,14 @@ def region_shares(weekly, config: dict, channels: list[str], period=None) -> dic
     geo = config.get("geo_column")
     if not geo or geo not in weekly:
         return {}
-    col = {v: k for k, v in config["channel_columns"].items()}
     df = weekly
     if period:
         d = df[config.get("date_column", "date")].astype(str)
         df = df[(d >= period[0]) & (d <= period[1])]
+    spend = channel_spend(df, config)
     out = {}
     for c in channels:
-        by = df.groupby(geo)[col[c]].sum()
+        by = spend[c].groupby(df[geo]).sum()
         tot = float(by.sum())
         out[c] = {str(g): (float(v) / tot if tot else 0.0) for g, v in by.items()}
     return out

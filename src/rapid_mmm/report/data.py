@@ -617,6 +617,21 @@ def column_names(config: dict, date_column: str = "date") -> dict:
     return cfg
 
 
+def channel_spend(weekly, config: dict):
+    """One spend series per channel, including creatives, as in the data check.
+
+    Keep the totals separate from the weekly file: a source column can have
+    the same name as a channel, and other report figures use the source file.
+    """
+    import pandas as pd
+
+    from ..diagnose.checks import spend_columns
+
+    groups = spend_columns(column_names(config))
+    return pd.DataFrame({c: weekly[cols].sum(axis=1, skipna=False)
+                         for c, cols in groups.items()}, index=weekly.index)
+
+
 def check_weekly_data(name: str, weekly, config: dict, date_column: str = "date", skipped=()) -> None:
     """v0.12: diagnose_data's structure checks on the weekly data the report
     reads. A blocking finding (repeated or missing weeks, under a year of

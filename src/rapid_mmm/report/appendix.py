@@ -20,7 +20,7 @@ from ..i18n import capped, formats, has, join, sentence, seq, t
 from ..known_text import known
 from . import answers, fmt, rules
 from .business import CHANNEL_COLOURS, Facts, _ynote, _years, _yshort, shown_lift
-from .data import ENGINE_COLOUR, ENGINE_LABEL, run_notes
+from .data import ENGINE_COLOUR, ENGINE_LABEL, channel_spend, run_notes
 from .model import Slide
 
 PRESET_COLOUR = {"cut": "#B91C1C", "flat": "#0F766E", "best": "#2563EB"}
@@ -486,12 +486,12 @@ def calendar(f: Facts) -> Slide | None:
     inp = f.inp
     if inp.weekly is None or not inp.config:
         return None
-    nat, date = _national_weekly(f)
-    col = {v: k for k, v in inp.config["channel_columns"].items()}
+    w, cfg = inp.weekly, inp.config
+    nat = channel_spend(w, cfg).groupby(w[cfg.get("date_column", "date")]).sum().sort_index()
     dates = list(nat.index)
     cells, always, flighted = [], [], []
     for c in f.channels:
-        v = nat[col[c]].tolist()
+        v = nat[c].tolist()
         pk = max(v) or 1.0
         cells.append([{"fill": _blend(x / pk)} for x in v])
         (always if all(x > 0 for x in v) else flighted).append(c)
@@ -1066,11 +1066,11 @@ def deep_dives(f: Facts) -> list[Slide]:
     df = _media_channel(f)
     hb, shapes = _hb(f), _spend_levels(f)
     cfg = inp.config or {}
-    col = {v: k for k, v in (cfg.get("channel_columns") or {}).items()}
-    nat = None
+    spend = nat = None
     margin = rules.margin_label(inp.margin)
     if inp.weekly is not None and cfg:
-        nat, date = _national_weekly(f)
+        spend = channel_spend(inp.weekly, cfg)
+        nat = spend.groupby(inp.weekly[cfg.get("date_column", "date")]).sum().sort_index()
     for i, c in enumerate(order, 1):
         g = f.grade[c]
         inc = [m.channels[c].incremental for m in f.models]
@@ -1088,7 +1088,7 @@ def deep_dives(f: Facts) -> list[Slide]:
         nxt = median(mr) if mr else None
         weeks_on = levels = None
         if nat is not None:
-            v = nat[col[c]]
+            v = nat[c]
             weeks_on = (int((v > 0).sum()), len(v))
         cs = shapes.get(c) or {}
         levels = cs.get("distinct_spend_levels")
@@ -1135,11 +1135,11 @@ def deep_dives(f: Facts) -> list[Slide]:
             geos = [] if inp.one_series else sorted(w[cfg["geo_column"]].unique())
             ymax = 0.0
             if inp.one_series:  # one line, which the chart's title names (0.12.3; national data drew none)
-                lines = [("", w[col[c]].tolist())]
+                lines = [("", spend.loc[w.index, c].tolist())]
             elif len(geos) > 5:   # too many lines to read: the national total instead
-                lines = [(t("dive.all_regions"), w.groupby(cfg.get("date_column", "date"))[col[c]].sum().tolist())]
+                lines = [(t("dive.all_regions"), nat[c].tolist())]
             else:
-                lines = [(inp.region_label(geo), w[w[cfg["geo_column"]] == geo][col[c]].tolist()) for geo in geos]
+                lines = [(inp.region_label(geo), spend.loc[w[w[cfg["geo_column"]] == geo].index, c].tolist()) for geo in geos]
             for k, (name, ys) in enumerate(lines):
                 colour = CHANNEL_COLOURS[(k + 1) % len(CHANNEL_COLOURS)]
                 ymax = max(ymax, max(ys))
