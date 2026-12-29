@@ -44,7 +44,7 @@ import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from . import data_file, registry
+from . import currencies, data_file, registry
 from .errors import UserFacingError, UserValueError
 from .textfiles import write_text
 
@@ -261,7 +261,7 @@ def model_measures(engine: str, config: Mapping) -> dict:
                else config.get("target_column"))
     return {"outcome": outcome,
             "outcome_kind": kinds.get(str(config.get("kpi_type") or "").lower()),
-            "currency": config.get("currency") or (config.get("diagnosis") or {}).get("currency"),
+            "currency": currencies.of_config(config) or None,
             "source": source,
             **({"revenue_per_kpi": col} if engine == "meridian" and (col := revenue_per_kpi(config)) else {})}
 

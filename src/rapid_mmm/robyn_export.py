@@ -41,7 +41,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path, PureWindowsPath
 
-from . import data_check, data_file, regions
+from . import currencies, data_check, data_file, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
@@ -727,7 +727,7 @@ def extract(raw: dict, job: dict, extras: dict, currency: str = "",
 
 def _common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--out", required=True, help="folder to write the export to")
-    p.add_argument("--currency", default="")
+    p.add_argument("--currency", default="", help=currencies.HELP)
     p.add_argument("--model-name", default="robyn-mmm")
     p.add_argument("--outcome", default="revenue",
                    help="what the target measures, e.g. revenue or conversions")
@@ -948,6 +948,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     from .checkout import require_checkout
     require_checkout(args.config)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    args.currency = currencies.for_command(args, config)
     checked = data_check.for_command(args, config, "robyn", "rapid-mmm-fit-robyn")
     config, registry_cal = pull_for_fit("robyn", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:
@@ -974,8 +975,11 @@ def main_export(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(
         description="Export a Robyn fit saved by rapid-mmm-fit-robyn (no R needed).")
     p.add_argument("--model", required=True, help="the model folder rapid-mmm-fit-robyn wrote")
+    p.add_argument("--config", help="the fit's JSON config, for its currency")
     _common_args(p)
     args = p.parse_args(argv)
+    config = json.loads(Path(args.config).read_text(encoding="utf-8")) if args.config else {}
+    args.currency = currencies.for_command(args, config, undone="Nothing was written.")
     raw, job, extras = load_saved(args.model)
     from .export_common import carry_forward, read_info, restored_on_failure, same_fit_file
     previous = read_info(args.out)

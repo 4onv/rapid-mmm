@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .. import competitors, data_file
+from .. import competitors, currencies, data_file
 from ..errors import UserValueError
 from ..knowledge import signals
 from . import anomalies, contents, count, panel, questionnaire, readout
@@ -186,9 +186,9 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
                              geos=[str(g) for g in df[geo]])
     if readiness and not rpath.exists():
         rd.problems.append(f"the readiness file {rpath.as_posix()} doesn't exist")
-    cfg_currency = currency or cfg.get("currency") or diag.get("currency")
-    if cfg_currency and rd.currency and rd.currency != cfg_currency:
-        rd.problems.append(f"kpi: the questionnaire's currency is {rd.currency}, but the config's is {cfg_currency}")
+    cfg_currency, answered = currencies.code(currency) or currencies.of_config(cfg), currencies.code(rd.currency)
+    if cfg_currency and answered and answered != cfg_currency:
+        rd.problems.append(f"kpi: the questionnaire's currency is {answered}, but the config's is {cfg_currency}")
     merge = lambda a, b: list(dict.fromkeys(list(a) + list(b)))  # noqa: E731
     base_drivers = list(diag.get("drivers") or controls)
     declared = {"control_columns": controls, **{f"diagnosis.{k}": list(diag.get(k) or [])
@@ -198,7 +198,7 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
                  kpi_kind=kpi_kind,
                  df=df, date=cfg["date_column"], geo=geo, outcome=cfg["target_column"],
                  channels=list(groups), controls=controls, members={k: list(v) for k, v in groups.items()}, own=own,
-                 currency=cfg_currency or rd.currency,
+                 currency=cfg_currency or answered or None,
                  drivers=merge(base_drivers, rd.drivers),
                  declared_drivers=merge(diag.get("drivers") or [], rd.drivers),
                  mediators=merge(diag.get("mediators") or [], rd.mediators),

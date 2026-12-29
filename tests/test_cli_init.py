@@ -454,6 +454,33 @@ def test_an_unknown_language_stops_before_anything_is_written(data, tmp_path):
     assert not out.exists()
 
 
+def test_the_currency_is_written_in_the_four_configs_and_only_when_given(made, data, tmp_path):
+    assert all("currency" not in c for c in made["configs"].values())
+    out = tmp_path / "euros"
+    assert call("init", data, *ROLES, "--out", out, "--currency", "eur")[0] == 0
+    configs = {e: json.loads((out / "configs" / f"{e}.json").read_text(encoding="utf-8")) for e in init.ENGINES}
+    assert {e: c.pop("currency") for e, c in configs.items()} == dict.fromkeys(init.ENGINES, "EUR")
+    without = {k: v for k, v in made["configs"].items() if k != "meridian"}       # Meridian's names its own copy
+    assert {k: v for k, v in configs.items() if k != "meridian"} == without
+
+
+def test_the_data_check_reads_the_currency_init_wrote(real_check, data, tmp_path):
+    from rapid_mmm.diagnose import checks
+    out = tmp_path / "models"
+    assert call("init", data, *ROLES, "--out", out, "--currency", "EUR")[0] == 0
+    for engine in init.ENGINES:
+        assert checks.load(out / "configs" / f"{engine}.json").currency == "EUR"
+
+
+@pytest.mark.parametrize("given", ["euros", ""])
+def test_a_currency_that_isnt_a_code_stops_before_anything_is_asked_or_written(data, tmp_path, monkeypatch, given):
+    monkeypatch.setattr(init, "interactive", lambda: pytest.fail("went on to the questions"))
+    out = tmp_path / "models"
+    e = refusal("init", data, "--out", out, "--currency", given)
+    assert e.what == f"{given!r} isn't a currency code." and "--currency EUR" in e.next_step
+    assert not out.exists()
+
+
 # ---------------------------------------------------------------- doctor
 
 def test_doctor_says_plainly_when_a_configs_csv_is_gone(made, monkeypatch):

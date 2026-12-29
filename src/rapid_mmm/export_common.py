@@ -447,7 +447,7 @@ def carry_forward(out_dir: str | Path, previous: dict | None, model: str | Path,
     fields of the export it replaced that only the fit knew (CARRY_FORWARD):
     the calibration record (written from the fit config's tests, which a
     saved model doesn't carry), the registry stamp, the data fingerprint and
-    the spend range.
+    the spend range; and its currency, when this re-export was given none.
 
     Only from the same fit (v0.12): the model's fit record must equal the
     one in the export it replaces (same config, same data). A model saved
@@ -477,6 +477,9 @@ def carry_forward(out_dir: str | Path, previous: dict | None, model: str | Path,
             if k in previous:
                 info[k] = previous[k]
                 kept.append(k)
+        if previous.get("currency") and not info.get("currency"):      # named by neither flag nor config
+            info["currency"] = previous["currency"]
+            kept.append("currency")
         if "calibration_unknown" in previous and "calibration_experiments" not in previous:
             info["calibration_unknown"] = previous["calibration_unknown"]     # still unknown
             kept.append("calibration_unknown")
@@ -487,8 +490,12 @@ def carry_forward(out_dir: str | Path, previous: dict | None, model: str | Path,
         why = (f"the saved model has no fit record ({identity_path(model).name}) to show it is "
                "the same fit" if ident is None else
                "it came from another fit (a different config or data)")
+        lost = "" if info.get("currency") else previous.get("currency") or ""
         note = (f"Not kept from the previous export in {out_dir}: {why}, so its calibration "
-                "record, data fingerprint and spend range weren't carried over.")
+                f"record, data fingerprint{f', spend range and currency ({lost})' if lost else ' and spend range'} "
+                "weren't carried over.")
+        if lost:
+            note += f" If the amounts are in {lost}, export again and name it with --currency or --config."
         dropped = calibration_dropped(previous, info)
         if dropped:
             # The previous export says the fit was calibrated; this one can't

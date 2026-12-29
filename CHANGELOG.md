@@ -155,6 +155,29 @@ have the details. All data in the repo is synthetic.
   again.
 - **A French dashboard with a no-media forecast showed its comparison summary
   in English**, because the forecast's sentence had no translation.
+- **A report shows the currency your fit config names**
+  ([issue 144](https://github.com/dataloton/rapid-mmm/issues/144)). From 0.10.0
+  the data check asked for `currency` in the config, but a fit wrote only
+  `--currency` into its export. So a business in euros that named it in the
+  config got a client report in dollars. This affects client reports from
+  0.11.0 to 0.12.3. The amounts were right; the symbol wasn't.
+  - Every fit, the ARIMA benchmark and every export now use the config's
+    currency. `--currency` is for a config that names none. If both are given
+    and differ, the command stops before it fits or writes anything.
+    `rapid-mmm schedule add` stops when a config differs from its last export or
+    from `--fit-args`.
+  - `rapid-mmm init --currency EUR` writes the currency in all four configs.
+  - `rapid-mmm-export-hb` and `rapid-mmm-export-robyn` take `--config`, as the
+    other two did.
+  - An export that replaces one from the same fit keeps its currency, where it
+    used to lose it. If it can't tell that the fit is the same, it says that the
+    currency wasn't kept.
+
+  If your amounts aren't in dollars, export every model of a report again, with
+  `--config` and its fit config. They don't need a new fit. If the fit had an
+  `--outcome` or a `--model-name`, give the same ones: without them the export
+  says `revenue` and the engine's own name, and a model of orders is then read
+  as one of money.
 
 ### Added
 

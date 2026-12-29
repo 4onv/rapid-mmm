@@ -55,7 +55,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from .. import column_hints, competitors, data_file, derived_data, errors, number_columns, outcomes
+from .. import column_hints, competitors, currencies, data_file, derived_data, errors, number_columns, outcomes
 from ..errors import UserFileNotFoundError, UserValueError
 from ..i18n import LANGUAGES, resolve
 from ..textfiles import write_text
@@ -272,10 +272,12 @@ def check_roles(path: Path, columns: list[str], roles: dict) -> dict:
 
 # ---------------------------------------------------------------- the configs
 
-def shared_config(csv_path: Path, roles: dict) -> dict:
+def shared_config(csv_path: Path, roles: dict, currency: str | None = None) -> dict:
     """The config PyMC-Marketing, Robyn and hb all read."""
     out = {"csv_path": csv_path.as_posix(), "date_column": roles["date"],
            "target_column": roles["outcome"]}
+    if currency:
+        out["currency"] = currency
     if roles["geo"]:
         out["geo_column"] = roles["geo"]
     out["channel_columns"] = dict(roles["channels"])
@@ -284,7 +286,8 @@ def shared_config(csv_path: Path, roles: dict) -> dict:
     return out
 
 
-def meridian_config(csv_path: Path, roles: dict, population: str | None, kpi_type: str) -> dict:
+def meridian_config(csv_path: Path, roles: dict, population: str | None, kpi_type: str,
+                    currency: str | None = None) -> dict:
     coords = {"time": roles["date"]}
     if roles["geo"]:
         coords["geo"] = roles["geo"]
@@ -294,7 +297,8 @@ def meridian_config(csv_path: Path, roles: dict, population: str | None, kpi_typ
     if roles["controls"]:
         coords["controls"] = list(roles["controls"])
     coords["media"] = coords["media_spend"] = list(roles["channels"])
-    return {"csv_path": csv_path.as_posix(), "kpi_type": kpi_type, "coord_to_columns": coords,
+    return {"csv_path": csv_path.as_posix(), "kpi_type": kpi_type,
+            **({"currency": currency} if currency else {}), "coord_to_columns": coords,
             "media_to_channel": dict(roles["channels"]),
             "media_spend_to_channel": dict(roles["channels"])}
 
@@ -318,7 +322,7 @@ def derivation_note(source: Path, fitted: Path, raw: bytes, built: bytes, step: 
 
 
 def plan(source: Path, columns: list[str], roles: dict, out: Path, kpi_type: str,
-         today: str) -> tuple[dict[Path, str], dict]:
+         today: str, currency: str | None = None) -> tuple[dict[Path, str], dict]:
     """Every file to write, as {path: text}, and what was derived:
     {"data": the file the configs name, "unmarked": whether that is a copy
     without the source's byte-order mark, "population_1": whether Meridian
@@ -354,8 +358,8 @@ def plan(source: Path, columns: list[str], roles: dict, out: Path, kpi_type: str
             f"Meridian needs a population per region and {data.name} has none, so rapid-mmm init "
             f"wrote {meridian_csv.name}: {data.name} with population = 1 added to every row, every "
             "other value unchanged."))
-    shared = shared_config(data, roles)
-    configs = {"meridian": meridian_config(meridian_csv, roles, population, kpi_type),
+    shared = shared_config(data, roles, currency)
+    configs = {"meridian": meridian_config(meridian_csv, roles, population, kpi_type, currency),
                "pymc": shared, "robyn": shared, "hb": shared}
     ordered = {out / "configs" / f"{e}.json": json.dumps(configs[e], indent=2) + "\n" for e in ENGINES}
     return ({**ordered, out / "models.json": "", **derived},
@@ -494,7 +498,7 @@ class Created:
 
 
 def create(csv_path: Path, given: dict, out: str | Path, kpi_type: str | None = None,
-           lang: str | None = None, force: bool = False) -> Created:
+           lang: str | None = None, force: bool = False, currency: str | None = None) -> Created:
     """Check the roles and the file, then write the four configs, models.json
     and any derived data. Everything is checked before anything is written.
 
@@ -504,6 +508,7 @@ def create(csv_path: Path, given: dict, out: str | Path, kpi_type: str | None = 
     caller can still say what was written if the check fails.
     """
     lang = resolve(lang) if lang else None
+    currency = None if currency is None else currencies.to_write(currency)
     csv_path = csv_path.resolve() if csv_path.is_file() else csv_path
     columns = read_header(csv_path)
     unnamed = [role for role in ("date", "outcome") if not given.get(role)]
@@ -520,7 +525,7 @@ def create(csv_path: Path, given: dict, out: str | Path, kpi_type: str | None = 
 
     out = Path(out).resolve()
     kpi_type, kpi_note = outcome_type(roles["outcome"], kpi_type)
-    files, derived = plan(csv_path, columns, roles, out, kpi_type, date.today().isoformat())
+    files, derived = plan(csv_path, columns, roles, out, kpi_type, date.today().isoformat(), currency)
     models_path = out / "models.json"
     files[models_path] = models_json(models_path)
     kept = {models_path}                             # added to, never replaced
@@ -574,12 +579,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kpi-type", choices=("revenue", "non-revenue"),
                    help="whether the outcome is money (revenue) or a count such as orders (non-revenue); "
                         "without it, read from the column's name and said")
+    p.add_argument("--currency", metavar="CODE",
+                   help="the currency of the amounts, such as EUR (written to the four configs, so every fit "
+                        "and report uses it)")
     p.add_argument("--out", default=DEFAULT_OUT, help=f"the folder to write to (default: {DEFAULT_OUT})")
     p.add_argument("--force", action="store_true", help="replace configs that are already there")
     p.add_argument("--lang", help=f"the language of the reports and dashboards built from here: {', '.join(LANGUAGES)} "
                                   "(written to workspace.json; without it they are in English)")
     a = p.parse_args(argv)
-    lang = resolve(a.lang) if a.lang else None       # an unknown code stops before anything is written
+    lang = resolve(a.lang) if a.lang else None       # an unknown code stops before anything is asked
+    currency = None if a.currency is None else currencies.to_write(a.currency)
 
     csv_path = Path(a.csv).resolve() if Path(a.csv).is_file() else Path(a.csv)
     columns = read_header(csv_path)
@@ -601,7 +610,7 @@ def main(argv: list[str] | None = None) -> int:
                            f"{_q(csv_path)} --date DATE --outcome OUTCOME --channels SPEND1 SPEND2 "
                            f"[--geo REGION] [--controls C1 C2]. Columns in the file: {', '.join(columns)}."))
         given = asked
-    got = create(csv_path, given, a.out, kpi_type=a.kpi_type, lang=lang, force=a.force)
+    got = create(csv_path, given, a.out, kpi_type=a.kpi_type, lang=lang, force=a.force, currency=currency)
 
     roles, out, data = got.roles, got.out, got.data
     n = len(roles["channels"])

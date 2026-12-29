@@ -91,6 +91,16 @@ file (holdout predictions, curve draws, interactions, creative tables)
 that an export doesn't write is removed, so none survives from the export
 it replaces.
 
+**The currency.** Every fit, the no-media benchmark and every export write the
+currency that the fit config names, as `currency` or `diagnosis.currency`
+(`rapid-mmm init --currency EUR` puts it in all four configs). `--currency` is
+for a config that names none. If both are given and differ, the command stops
+before it fits or writes anything. An export command reads the config you give
+it with `--config`. Without one, hb reads the config saved with the model, and
+any export that replaces one from the same fit keeps its currency. The config
+doesn't hold `--outcome` or `--model-name`: give an export the ones the fit had,
+or it says `revenue` and the engine's own name.
+
 ### The data profile and its secret
 
 From 0.12.2 every fit writes `data_profile.json` beside its export, so a

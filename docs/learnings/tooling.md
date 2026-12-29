@@ -1694,3 +1694,25 @@ needs what `init`, `check` and `doctor` do, without their printing. So
 
 To see that a command didn't change, run old and new code on the same
 inputs, refusals included, and compare the output and every file written.
+
+## A setting nobody read
+
+*2026-12-29 · v0.12.4.* From 0.10.0 the data check asked for `currency` in
+the fit config, and said "Money is in EUR." once it was there. No fit read
+it. All four wrote only `--currency` into the export, and the commands
+`init` prints leave that option out. So the export named no currency, and
+client reports from 0.11.0 to 0.12.3 showed dollars. Up to 0.12.1 their text
+said "$1" whatever the currency.
+
+The check, the fits and the report each had tests, and all of them passed.
+None followed one config in euros from the fit to its export.
+`tests/test_currencies.py` now does, for every engine.
+
+Every fit and export gets its currency from `currencies.for_command`. When
+`--currency` and the config differ, it stops: picking one would leave the
+other wrong, with nothing said.
+
+My first advice for an older report was "export it again with `--config`", and I
+had tried it only on models of revenue. An export's `--outcome` is `revenue`
+unless you give another, so a model of orders came back as one of money. Try a
+repair on a fit that used every option before you tell anyone to make it.

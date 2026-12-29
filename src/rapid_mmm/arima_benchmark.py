@@ -37,7 +37,7 @@ import warnings as _warnings
 from collections import defaultdict
 from pathlib import Path
 
-from . import data_check, data_file
+from . import currencies, data_check, data_file
 from .errors import (InternalError, MissingExtra, UserRuntimeError, UserValueError,
                      missing_extra)
 from .export_common import data_fingerprint, fit_stats, parse_holdout
@@ -337,10 +337,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", required=True, help="folder to write the benchmark to")
     p.add_argument("--model-name", default="arima-benchmark")
     p.add_argument("--outcome", default="revenue")
-    p.add_argument("--currency", default="")
+    p.add_argument("--currency", default="", help=currencies.HELP)
     data_check.add_arguments(p)
     args = p.parse_args(argv)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    args.currency = currencies.for_command(args, config)
     checked = data_check.for_command(args, config, "arima", "rapid-mmm-benchmark-arima")
     export = run(config, args.model_name, args.outcome, args.currency)
     if checked:

@@ -49,7 +49,7 @@ import os
 from collections import defaultdict
 from pathlib import Path, PureWindowsPath
 
-from . import data_check, data_file, regions
+from . import currencies, data_check, data_file, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import (
@@ -1701,7 +1701,7 @@ def extract(data: dict, post: dict, meta: dict, spec: dict, n_draws: int = 200,
 
 def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--out", required=True, help="folder to write the export to")
-    p.add_argument("--currency", default="")
+    p.add_argument("--currency", default="", help=currencies.HELP)
     p.add_argument("--model-name", default="hb-mmm")
     p.add_argument("--outcome", default="revenue")
     p.add_argument("--draws", type=int, default=200, help="posterior draws to export")
@@ -2167,6 +2167,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     require_checkout(args.config)
     cfg_path = Path(args.config)
     config = json.loads(cfg_path.read_text(encoding="utf-8"))
+    args.currency = currencies.for_command(args, config)
     checked = data_check.for_command(args, config, "hb", "rapid-mmm-fit-hb")
     config, registry_cal = pull_for_fit("hb", config, cfg_path, Path(args.out))
     for note in registry_cal["notes"]:
@@ -2187,12 +2188,24 @@ def main_fit(argv: list[str] | None = None) -> None:
     record_trial(args.out, lambda: prior_sales(load_saved(model_dir)[0]))
 
 
+def _saved_config(model_dir) -> dict:
+    """The config a saved fit was made from; {} when the folder isn't a saved
+    fit, which ``load_saved`` then says."""
+    path = Path(model_dir) / "meta.json"
+    return json.loads(path.read_text(encoding="utf-8"))["config"] if path.is_file() else {}
+
+
 def main_export(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Export an hb fit saved by rapid-mmm-fit-hb.")
     p.add_argument("--model", required=True, help="the folder rapid-mmm-fit-hb saved")
+    p.add_argument("--config", help="the fit's JSON config, for its currency (default: the config "
+                                    "saved with the model)")
     _common(p)
     args = p.parse_args(argv)
     require_extra("hb", "rapid-mmm-export-hb")      # before numpy loads
+    config = (json.loads(Path(args.config).read_text(encoding="utf-8")) if args.config
+              else _saved_config(args.model))
+    args.currency = currencies.for_command(args, config, undone="Nothing was written.")
     from .export_common import (carry_forward, read_info, register_export, restored_on_failure,
                                 same_fit_file, say)
     previous = read_info(args.out)

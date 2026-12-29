@@ -388,6 +388,46 @@ def test_the_fit_command_keeps_what_the_last_fit_was_told(capsys, here):
     assert fit["args"] == ["--outcome", "kpi", "--currency", "EUR", "--model-name", "hb-mmm", "--draws", "1000"]
 
 
+def _config_says(here, currency):
+    path = here / "rapid-mmm-models" / "configs" / "hb.json"
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "currency": currency}),
+                    encoding="utf-8")
+
+
+@pytest.mark.parametrize("last", ["EUR", "eur", ""])
+def test_a_currency_the_config_names_isnt_repeated(capsys, here, last):
+    """The fit reads it there, and would stop if the config were corrected
+    later and the schedule still said the old one."""
+    fitted(here / "rapid-mmm-models", "hb", currency=last)
+    _config_says(here, "EUR")
+    assert run(capsys, "add", "--yes")[0] == 0
+    assert record()["fits"][0]["args"] == ["--outcome", "revenue", "--model-name", "hb-mmm"]
+
+
+def test_a_config_in_another_currency_than_the_last_export_is_refused(capsys, here, fake_os):
+    fitted(here / "rapid-mmm-models", "hb", currency="CAD", outcome="kpi")
+    _config_says(here, "EUR")
+    code, out = run(capsys, "add", "--yes")
+    assert code == 1 and fake_os.changes() == []
+    three_parts(out)
+    assert "the last hb export is in CAD, but hb.json says EUR." in out
+    # Without --outcome the new export would say revenue, and orders would be read as money.
+    assert ('correct "currency" in hb.json. Or, if EUR is right, export hb again with --config, and with --outcome "kpi" '
+            'and --model-name "hb-mmm". Then run this again. Nothing was changed.') in out
+
+
+@pytest.mark.parametrize("asked", ["--currency CAD", "--draws 1000 --currency=cad", "--curr CAD"])
+def test_fit_args_in_another_currency_than_the_config_are_refused(capsys, here, fake_os, asked):
+    """Every refresh's fit would stop on it."""
+    fitted(here / "rapid-mmm-models", "hb", currency="EUR")
+    _config_says(here, "EUR")
+    code, out = run(capsys, "add", "--yes", "--fit-args", f"hb={asked}")
+    assert code == 1 and fake_os.changes() == []
+    three_parts(out)
+    assert "--currency says CAD, but hb.json says EUR." in out and "in hb.json. Nothing was changed." in out
+    assert run(capsys, "add", "--yes", "--fit-args", "hb=--currency EUR")[0] == 0
+
+
 def test_a_reason_to_skip_the_check_goes_to_every_fit(capsys, here):
     """Each fit checks its data itself, and saves the reason with its model.
     The refresh leaves its own check out, or it would stop first."""
