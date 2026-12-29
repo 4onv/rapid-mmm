@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .. import i18n, regions
+from .. import data_file, i18n, regions
 from ..errors import UserFacingError, UserFileNotFoundError, UserValueError, require_extra
 from ..evidence import UNBEATEN, Benchmark, folder_kind, media_adds, unbeaten
 from ..i18n import DEFAULT, PSEUDO, resolve, t
@@ -503,8 +503,9 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
         import io
 
         require_extra("report", "The client report")
-        weekly = regions.read_frame(io.StringIO(rt(root / run["weekly_data"])), geo_column,
-                                    name=run["weekly_data"], parse_dates=[run.get("date_column", "date")])
+        date_column = run.get("date_column", "date")
+        text = data_file.clean(run["weekly_data"], rt(root / run["weekly_data"]), date_column)
+        weekly = regions.read_frame(io.StringIO(text), geo_column, name=run["weekly_data"], parse_dates=[date_column])
     check_same_data(run, root, models)
     if weekly is not None and config:
         check_weekly_data(run["weekly_data"], weekly, config, run.get("date_column", "date"))

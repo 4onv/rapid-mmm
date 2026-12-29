@@ -520,7 +520,10 @@ R is an optional dependency: the server never needs it.
 1. Install R 4.x, then Robyn in R: `install.packages("Robyn")` (this also
    brings prophet and rstan; on Windows they come as prebuilt binaries).
 2. Install nevergrad, which Robyn's optimiser calls through reticulate:
-   `pip install -e ".[robyn]"` in the Python you'll pass as `--python`.
+   `pip install -e ".[robyn]"` in the Python you'll pass as `--python`. The
+   extra also brings numpy and pandas, which the
+   [data check](commands.md#the-check-before-every-fit) needs in the Python
+   that runs `rapid-mmm-fit-robyn`.
 
 ```powershell
 rapid-mmm-fit-robyn --config robyn_config.json --out results\robyn --python .venv-robyn\Scripts\python.exe

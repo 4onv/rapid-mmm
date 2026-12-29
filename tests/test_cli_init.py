@@ -243,7 +243,10 @@ def test_a_byte_order_mark_is_taken_off_in_a_copy_all_four_configs_read(data, tm
     utf-8-sig now). init writes a copy without it, as a recorded
     derivation, and every config reads the copy."""
     from rapid_mmm import robyn_export
-    data.write_bytes(BOM + WEEKLY)
+    lines = WEEKLY.splitlines(keepends=True)
+    first = lines[1].split(b",")[1]
+    national = b"".join([lines[0], *(x for x in lines[1:] if x.split(b",")[1] == first)])
+    data.write_bytes(BOM + national)
     roles = [r for r in ROLES if r not in ("--geo", "geo")]            # national: one data file
     robyn = {"csv_path": str(data), "date_column": "date", "target_column": "revenue",
              "channel_columns": {"tv_spend": "tv"}}
@@ -256,15 +259,15 @@ def test_a_byte_order_mark_is_taken_off_in_a_copy_all_four_configs_read(data, tm
         c = json.loads((out / "configs" / f"{engine}.json").read_text(encoding="utf-8"))
         assert Path(c["csv_path"]) == copy, engine
     assert not copy.read_bytes().startswith(BOM)
-    assert rows(copy.read_bytes()) == rows(data.read_bytes()) and len(rows(copy.read_bytes())) == 1664
-    assert copy.read_bytes() == WEEKLY.replace(b"\r\n", b"\n")
+    assert rows(copy.read_bytes()) == rows(data.read_bytes()) and len(rows(copy.read_bytes())) == 104
+    assert copy.read_bytes() == national.replace(b"\r\n", b"\n")
     d = checked(copy)
     assert d.problem is None and d.source["sha256"] == derived_data.sha256(data.read_bytes())
     assert d.step == {"kind": "remove_byte_order_mark"}
     assert robyn_export.read_national({**robyn, "csv_path": str(copy)}) == with_mark   # the same rows
     assert "byte-order mark" in shown and str(copy) in shown
-    assert data.read_bytes() == BOM + WEEKLY                           # the original is untouched
-    data.write_bytes(BOM + WEEKLY.replace(b"6469.44", b"6469.45", 1))
+    assert data.read_bytes() == BOM + national                         # the original is untouched
+    data.write_bytes(BOM + national.replace(b".", b".1", 1))
     assert "has changed" in checked(copy).problem                      # the check can fail
 
 

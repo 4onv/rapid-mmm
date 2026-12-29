@@ -15,6 +15,7 @@ import random
 import pytest
 
 from rapid_mmm import analysis, placebo_did, registry
+from rapid_mmm.models import BUSINESS_C_DIR
 
 GEOS = ["g1", "g2", "g3", "g4"]
 LEVEL = {"g1": 1000.0, "g2": 1500.0, "g3": 800.0, "g4": 1200.0}
@@ -172,7 +173,7 @@ def test_readout_complete_is_only_there_when_the_placebo_readout_ran(tmp_path, m
         return {"method": method, "estimate": -1.0, "se": 0.5, "ci": [-2.0, -0.2],
                 "ci_level": 0.9, "weeks": 8, "measures": "lift"}
     monkeypatch.setattr(analysis, "run_method", run)
-    res = analysis.analyze({"csv": "weekly.csv"}, tmp_path, two, "2026-07-06", "2026-08-24")
+    res = analysis.analyze({"csv": str(BUSINESS_C_DIR / "weekly.csv")}, tmp_path, two, "2026-07-06", "2026-08-24")
     assert set(res["methods"]) == {"pyfixest", "causalpy"}
     assert "readout_complete" not in res
 
@@ -186,7 +187,7 @@ def test_a_record_with_no_result_has_nothing_still_in_force():
 
 def workspace(tmp_path, monkeypatch):
     (tmp_path / "workspace.json").write_text(
-        json.dumps({"geo_data": {"csv": "weekly.csv", "date_column": "date",
+        json.dumps({"geo_data": {"csv": str(BUSINESS_C_DIR / "weekly.csv"), "date_column": "date",
                                  "geo_column": "geo", "outcome_column": "revenue"}}),
         encoding="utf-8")
     monkeypatch.setenv("MMM_MODELS", f"m={tmp_path / 'model'}")

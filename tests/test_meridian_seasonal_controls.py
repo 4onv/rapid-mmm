@@ -94,10 +94,10 @@ def test_without_pairs_meridian_reads_the_file_itself(loader, asked):
     assert loader["path"] == WEEKLY and loader["coords"]["controls"] == ["price", "holiday"]
 
 
-def test_a_missing_week_doesnt_shift_the_season(loader, tmp_path):
-    """Nor do rows out of order, or the byte-order mark Excel writes."""
-    p = tmp_path / "gap.csv"
-    p.write_text("date,geo,revenue\n2023-01-16,a,2\n2023-01-02,a,1\n", encoding="utf-8-sig", newline="\n")
+def test_rows_out_of_order_dont_shift_the_season(loader, tmp_path):
+    """Nor does the byte-order mark Excel writes."""
+    p = tmp_path / "order.csv"
+    p.write_text("date,geo,revenue\n2023-01-16,a,2\n2023-01-02,a,1\n2023-01-09,a,1\n", encoding="utf-8-sig", newline="\n")
     build({"csv_path": str(p), "coord_to_columns": {"time": "date", "geo": "geo", "kpi": "revenue"},
            "seasonal_controls": 1})
     assert loader["coords"]["controls"] == ["season_sin1", "season_cos1"]
@@ -106,8 +106,8 @@ def test_a_missing_week_doesnt_shift_the_season(loader, tmp_path):
 
 
 @pytest.mark.parametrize("text, says", [
-    ("week,revenue\n2023-01-02,1\n", "has no date column"),
-    ("date,revenue\n01/02/2023,1\n", "has a date that isn't YYYY-MM-DD: '01/02/2023'")])
+    ("week,revenue\n2023-01-02,1\n", "has no column 'date'"),
+    ("date,revenue\n01/02/2023,1\n", 'a date that isn\'t written YYYY-MM-DD: "01/02/2023"')])
 def test_dates_the_pairs_cant_be_counted_from_are_refused(loader, tmp_path, text, says):
     p = tmp_path / "dates.csv"
     p.write_text(text, encoding="utf-8", newline="\n")

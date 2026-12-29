@@ -537,6 +537,35 @@ def test_data_that_isnt_ready_stops_before_any_fit(capsys, project, fits, monkey
     assert fits.ran == [] and tree(project) == before
 
 
+@pytest.mark.parametrize("data_changed", [True, False])
+def test_a_schedule_from_the_old_skip_check_says_how_to_set_it_up_again(capsys, project, fits, data_changed):
+    """Before 0.12.4 `schedule add --skip-check` wrote only check_data: false."""
+    if not data_changed:
+        assert run(capsys)[0] == 0
+        fits.ran.clear()
+    path = home() / "schedule.json"
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**spec, "check_data": False}), encoding="utf-8")
+    before = tree(project)
+    code, out = run(capsys)
+    assert code == 1 and fits.ran == [] and tree(project) == before
+    for said in (out, last("summary.txt")):
+        assert "the schedule acme skips the data check but gives no reason, so nothing was fitted." in said
+        assert f"in {project}, run the rapid-mmm schedule add command you used before" in said
+        assert '--skip-check "<reason>"' in said and "Traceback" not in said
+        assert "report an issue" not in said.lower()
+
+
+def test_a_schedule_with_a_reason_runs(capsys, project, fits):
+    path = home() / "schedule.json"
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    spec["check_data"] = False
+    for f in spec["fits"]:
+        f["args"] = ["--skip-check=new brand, 40 weeks"]
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    assert run(capsys)[0] == 0 and len(fits.ran) == 2
+
+
 def test_a_missing_data_file_is_a_failed_refresh(capsys, project, fits):
     (project / "weekly.csv").unlink()
     code, out = run(capsys)

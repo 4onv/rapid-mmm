@@ -22,12 +22,35 @@ have the details. All data in the repo is synthetic.
   with no sales. Neither said so. Every engine and the ARIMA benchmark now
   stop and name the region and the weeks. They also stop when a week is
   missing from every region, because spend before the gap would carry over
-  into the week after it as if no time had passed. Robyn and the ARIMA
-  benchmark add up several rows for one region and week, and now stop when
-  some weeks have more rows than others: give each week one row.
-- **An empty cell, `nan` or `inf`** in the sales, spend or control columns
-  stops Robyn, the ARIMA benchmark, PyMC-Marketing and hb with the column
-  and the row. PyMC-Marketing used to read an empty cell as zero.
+  into the week after it as if no time had passed.
+- **Every engine refuses the same files.** The data check, the four engines
+  and the ARIMA benchmark now read your file through one reader, so a file
+  the check stops can't reach a fit. Each refusal names the column and the
+  row, and says what to write instead. What some engines used to accept:
+  - negative spend (PyMC-Marketing, Meridian and Robyn) and a negative
+    outcome (all five);
+  - a week dated on another day than the others, which counted as an extra
+    week (all five);
+  - `$5,564.17`, `5564,17`, `3.5%`, stray letters, empty cells and `NA`
+    codes, in PyMC-Marketing and Meridian;
+  - dates that aren't written YYYY-MM-DD. PyMC-Marketing read some forms.
+    With day/month/year dates its fit stopped with a Python error; it never
+    fitted weeks in the wrong order;
+  - several rows for one region and week, or a file by region read as
+    national. Robyn and the benchmark added those up;
+  - a column of `TRUE` and `FALSE` (PyMC-Marketing): write 1 and 0;
+  - an empty line with data below it (all five), since it may be a week that
+    was deleted;
+  - a Meridian config that names a region column the file doesn't have,
+    which was read as national data.
+- **Designing or analysing a test stops on negative spend or a negative
+  outcome** in the geo data, with the same message as a fit. Analysing a test
+  also makes the checks designing one already made: one row per region and
+  week, dates a week apart, and plain numbers.
+- **Files that only looked wrong are read.** Empty rows at the end are
+  skipped, with a note. Dates with a midnight time (`2023-01-02 00:00:00`)
+  are read as dates, and a number followed by a no-break space, which Excel
+  can write, as a number.
 - **A model whose fit figures are missing is no longer called "Healthy"**
   ([issue 121](https://github.com/dataloton/rapid-mmm/issues/121)). A one-week
   holdout has no R², and an export can lack its fit figures altogether.
@@ -64,6 +87,24 @@ have the details. All data in the repo is synthetic.
 
 ### Changed
 
+- **The data check runs before every fit,** in every engine and in the ARIMA
+  benchmark, and a problem it blocks on stops the fit. It took about 1.4
+  seconds on business F. To fit anyway on a short history, on weeks with an
+  outcome of zero, or (PyMC-Marketing only) with a channel that has no
+  spend, add `--skip-check "<reason>"`. The reason is saved with the model
+  and shown, as you typed it, on the report's model health slide and the
+  dashboard, and the model is at best "Usable with caution". Nothing gets
+  past a file the engines can't read
+  right, such as one with negative spend.
+- **`rapid-mmm schedule add --skip-check` takes a reason too,** and gives it
+  to every fit. A schedule set up with the old flag stops before fitting and
+  says how to set it up again with a reason.
+- **`--strict-data`** is no longer needed to stop a fit. It still writes the
+  whole check to `diagnosis.json`.
+- **The ARIMA benchmark runs on a config with no holdout,** as `init` writes
+  it. It leaves out the last 13 weeks, or 8 when 13 would leave under two
+  years to learn from, and names them.
+- **The `[robyn]` extra includes numpy and pandas,** which the check needs.
 - **`rapid-mmm[standard]` includes the no-media forecast** (the `[arima]`
   extra), so comparing models with it needs no further install. It adds
   43 MB. `rapid-mmm doctor` says what the extra is for, and the steps

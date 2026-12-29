@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 import traceback
 from pathlib import Path
 
-from .. import regions
+from .. import data_file, regions
 from ..errors import UserValueError
 from ..textfiles import write_text
 
@@ -43,7 +44,8 @@ def panel(spec: dict):
     import pandas as pd
 
     dc, gc, yc = spec["date_column"], spec["geo_column"], spec["outcome_column"]
-    df = regions.read_frame(spec["csv"], gc)
+    text = data_file.clean(spec["csv"], data_file.text_of(spec["csv"]), dc)
+    df = regions.read_frame(io.StringIO(text), gc, name=spec["csv"])
     df = df.rename(columns={dc: "date", gc: "geo", yc: "level"})[["date", "geo", "level"]]
     df["date"] = pd.to_datetime(df["date"])
     df["geo"] = df["geo"].str.strip()          # as GeoPanel and the placebo readout name them

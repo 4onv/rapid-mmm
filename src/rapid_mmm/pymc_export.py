@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from importlib.util import find_spec
 from pathlib import Path
 
-from . import missing_weeks, number_columns, regions
+from . import data_check, data_file, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import InternalError, UserValueError, require_extra, user_message
@@ -53,7 +53,6 @@ from .export_common import (
     MROI_MULTIPLIER,
     POSTERIOR_ROI_METHOD,
     _num,
-    _parse_date,
     holdout_rows,
     parse_holdout,
     record_fit_identity,
@@ -818,33 +817,16 @@ def extract_health(mmm, fit_seed: int | None = None) -> dict:
 
 def _read_frame(config: dict):
     """The config's data, checked, and its channels. Only pandas is needed,
-    so a file with missing weeks is refused with or without PyMC-Marketing."""
+    so a file no engine should fit is refused with or without PyMC-Marketing."""
     if find_spec("pandas") is None:
         require_extra("pymc", "rapid-mmm-fit-pymc")
-    date = config.get("date_column", "date")
-    df = regions.read_frame(config["csv_path"], config.get("geo_column"), parse_dates=[date])
     mapping = config.get("channel_columns")
     if not isinstance(mapping, dict) or not mapping:
         raise UserValueError(
             what="the fit config's channel_columns is missing or empty.",
             why="channel_columns must map each spend column to a channel name.",
             next_step='add it, e.g. "channel_columns": {"tv_spend": "tv"}.')
-    # xarray's grid turns a missing row, and an empty cell, into a week with no sales.
-    # The dates as pandas read them, since it takes more forms than YYYY-MM-DD.
-    geo = config.get("geo_column")
-    if date in df.columns and (not geo or geo in df.columns):
-        days = df[date].dt.strftime("%Y-%m-%d") if df[date].dtype.kind == "M" else df[date]
-        missing_weeks.check_rows(config["csv_path"], zip(df[geo].astype(str) if geo else [""] * len(df),
-                                                         days.astype(str)), bool(geo))
-    else:
-        missing_weeks.check_file(config["csv_path"], date, geo)
-    for col in (config.get("target_column", "y"), *mapping, *(config.get("control_columns") or [])):
-        if col in df.columns:
-            bad = df[col].isna() | df[col].isin([float("inf"), -float("inf")])
-            if bad.any():
-                row = int(bad.to_numpy().argmax())
-                number_columns.refuse(config["csv_path"], col, "" if df[col].isna().iloc[row] else df[col].iloc[row],
-                                      row + 2)
+    df = data_file.for_fit(config).frame(parse_dates=True)
     return df.rename(columns=mapping), list(mapping.values())
 
 
@@ -1643,16 +1625,13 @@ def main_fit(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(
         description="Fit a PyMC-Marketing MMM from a CSV and export it for rapid-mmm.")
     p.add_argument("--config", required=True, help="JSON fit config (see docs/engines.md)")
-    p.add_argument("--strict-data", action="store_true",
-                   help="diagnose the data first and refuse to fit data that is not ready")
+    data_check.add_arguments(p)
     _common_args(p)
     args = p.parse_args(argv)
     from .checkout import require_checkout
     require_checkout(args.config)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
-    if args.strict_data or config.get("data_readiness") == "strict":
-        from .diagnose import require_ready
-        require_ready(args.config, args.out, currency=getattr(args, "currency", None))
+    checked = data_check.for_command(args, config, "pymc", "rapid-mmm-fit-pymc")
     config, registry_cal = pull_for_fit("pymc", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:
         print(f"Note: {note}")
@@ -1665,6 +1644,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     stamp_spend_range(args.out, config)
     saved = save_model(mmm, args.out)
     record_fit_identity(args.out, saved, config)
+    data_check.stamp(args.out, checked)
     write_profile(args.out, config, data)
     print(f"Saved fitted model to {saved}")
     record_run(args.out, engine="pymc", config=config, action="fit")

@@ -390,6 +390,7 @@ diagnosis, fixes, evidence) are entries in the knowledge base,
 
 ## Data diagnosis
 
+- 2026-12-28 · v0.12.4 · A rule copied into five readers is five rules: read the user's file in one place (`data_file`), and test agreement (all refuse, or all give the file's own totals) on random files, not only on the damage I thought of. Random files found a number with a no-break space (Python reads it, pandas makes the column text) and a Meridian config naming a region column the file lacks (read as national). [→](learnings/diagnosis.md#five-readers-of-one-file-disagree)
 - 2026-12-10 · v0.10 · The data checks live in `rapid_mmm.diagnose`; the scripts wrap them and a test holds their committed outputs unchanged. [→](learnings/diagnosis.md#the-checks-live-in-the-package-the-scripts-wrap-them)
 - 2026-12-10 · v0.10 · The mediator rule (adstock 0.5, lags 0-4, R² ≥ 0.3) misses business D's slow awareness stock (0.13): silence on brand health isn't a clean bill. [→](learnings/diagnosis.md#a-short-adstock-mediator-rule-misses-a-slow-brand-stock)
 - 2026-12-10 · v0.10 · A readout's pre-trend flag depends on its pre-period rule (business E search: -2.37% on its own rule, -0.01% on holiday weeks). [→](learnings/diagnosis.md#the-readouts-pre-period-rule-decides-the-drift)

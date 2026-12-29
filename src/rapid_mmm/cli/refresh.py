@@ -32,6 +32,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .. import derived_data, errors
+from ..data_check import OPTION as SKIP_CHECK
 from ..errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
 from ..export_common import config_sha256, data_fingerprint
 from ..textfiles import open_text, write_text
@@ -572,7 +573,21 @@ class Refresh:
                 self.undo.write(path, contents)
             self.say("Grades: worked out again for the new models.")
 
+    def reason_kept(self) -> None:
+        """Before 0.12.4 `schedule add --skip-check` took no reason, and these
+        fits would stop at their own data check or run with nothing said."""
+        if self.spec.get("check_data", True) or any(
+                str(x).split("=")[0] == SKIP_CHECK for f in self.spec["fits"] for x in f["args"]):
+            return
+        raise UserValueError(
+            what=f"the schedule {self.spec['name']} skips the data check but gives no reason, so nothing was fitted.",
+            why=f"it was set up before 0.12.4. {SKIP_CHECK} now needs a reason, which is saved with each model.",
+            next_step=f"in {self.folder}, run the rapid-mmm schedule add command you used before, with a reason: "
+                      f'{SKIP_CHECK} "<reason>". Leave {SKIP_CHECK} out to have the data checked.')
+
     def go(self) -> None:
+        self.step = "reading the schedule"
+        self.reason_kept()
         shutil.rmtree(self.build, ignore_errors=True)
         self.step = "reading the data"
         fits = self.fits()

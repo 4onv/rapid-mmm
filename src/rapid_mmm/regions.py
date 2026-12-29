@@ -22,7 +22,6 @@ server stays light.
 
 from __future__ import annotations
 
-import csv
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
@@ -81,8 +80,8 @@ def read_frame(source, column: str | None, *, name: str | Path | None = None,
 
 def in_file(path: str | Path, column: str) -> list[str]:
     """The regions a CSV names, as text, sorted."""
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        return sorted({r[column] for r in csv.DictReader(f) if r.get(column)})
+    from . import data_file         # which reads this module
+    return sorted({r[column] for r in data_file.records(path) if r.get(column)})
 
 
 def _key(region: object) -> str:

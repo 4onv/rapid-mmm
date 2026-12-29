@@ -13,7 +13,7 @@ import math
 from statistics import median
 
 from .. import grades as grading_words
-from .. import missing_weeks, regions
+from .. import data_check, missing_weeks, regions
 from ..evidence import unbeaten
 from ..grades import also_limited_by
 from ..i18n import capped, formats, has, join, sentence, seq, t
@@ -1716,6 +1716,8 @@ def health(f: Facts) -> Slide:
                  + ([t("a17.regions")] if any(regions.failed(lo["health"]) for lo in inp.left_out_health.values())
                     else [])
                  + ([t("a17.weeks", models=join(short), n=len(short))] if short else [])
+                 + [data_check.sentence(r, _ename(m), {c: f.low(c) for p in r["problems"] for c in p.get("channels", [])})
+                    for m in f.models if (r := data_check.recorded(m.results.model_health()))]
                  + f.robyn_note() + f.point_only_note())
 
 

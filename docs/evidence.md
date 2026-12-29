@@ -36,7 +36,9 @@ It reads the same fit config as the MMMs (any of the three engines' configs
 works: it uses `csv_path`, `date_column`, `target_column`, `geo_column`,
 `control_columns` and `holdout`), sums geos to one national series, and
 fits on the weeks before the holdout, which must be one date range ending on
-the last date:
+the last date. With no holdout in the config it leaves out the last 13 weeks,
+or the last 8 when the file has under 117, and says which. It can then only
+be compared with a model that left out the same weeks:
 
 - **Primary: ARIMAX** with the config's controls as exogenous regressors and
   no media. The gap between it and an MMM is what media adds.

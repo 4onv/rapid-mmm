@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .. import competitors, number_columns, regions
+from .. import competitors, data_file
 from ..errors import UserValueError
 from ..knowledge import signals
 from . import anomalies, count, panel, questionnaire, readout
@@ -87,6 +87,8 @@ class Panel:
     not_columns: dict[str, list[str]] = field(default_factory=dict)
     # a Meridian config's media and treatments with no spend column
     no_spend: list[str] = field(default_factory=list)
+    # what every engine refuses the file for (data_file), with the row
+    problems: list[UserValueError] = field(default_factory=list)
 
     @property
     def national(self) -> bool:
@@ -106,34 +108,15 @@ class Panel:
         return sorted(self.df[self.date].unique())
 
 
-def _check_dates(path: Path, df: pd.DataFrame, column: str) -> None:
-    """Refuse the first date that can't be read, with its row. A blank row at
-    the end of a spreadsheet's CSV, or days before months, stopped the check
-    with pandas' own error (0.12.3)."""
-    if column not in df.columns:
-        return
-    bad = pd.to_datetime(df[column], errors="coerce").isna().to_numpy()
-    if not bad.any():
-        return
-    i = int(np.argmax(bad))
-    value = df[column].iloc[i]
-    said = ("is empty" if pd.isna(value)
-            else f"has a value that can't be read as a date like the ones above it: \"{value}\"")
-    raise UserValueError(
-        what=f"{path}: the {column} column {said} (row {i + 2}, counting the header as row 1).",
-        why="every row needs its week's first day, all written the same way.",
-        next_step=f"write every date in {column} as YYYY-MM-DD, delete any blank row, then run this again.")
-
-
 def load(config: str | Path, *, experiments: str | Path | None = None,
-         currency: str | None = None, readiness: str | Path | None = None) -> Panel:
+         currency: str | None = None, readiness: str | Path | bool | None = None) -> Panel:
     """An hb-style config: csv_path (relative to the config), date_column,
     geo_column, target_column, channel_columns (column -> channel, or a
     list), control_columns, optional creatives.spend_columns (summed into
     their channel), currency, and a "diagnosis" block (drivers, mediators,
     monthly). ``readiness`` (default: readiness.json in the config's folder)
-    is the readiness questionnaire; its answers are merged in. A config with
-    no geo_column is national: one row per week."""
+    is the readiness questionnaire; its answers are merged in, and False leaves
+    it out. A config with no geo_column is national: one row per week."""
     cfg_path = Path(config)
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     no_spend: list[str] = []
@@ -148,10 +131,8 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
         no_spend = [c for k in ("organic_media", "organic_reach", "non_media_treatments") for c in cc.get(k) or []]
         cfg = {**cfg, "date_column": cc["time"], "geo_column": cc.get("geo"), "target_column": cc["kpi"],
                "channel_columns": spend, "control_columns": cc.get("controls") or []}
-    # hb resolves csv_path against the config's folder; PyMC-Marketing and
-    # Meridian against the working folder.
-    csv = cfg_path.parent / cfg["csv_path"]
-    df = regions.read_frame(csv if csv.exists() else Path(cfg["csv_path"]), cfg.get("geo_column"))
+    table = data_file.look(data_file.find(cfg_path, cfg["csv_path"]), data_file.roles(cfg))
+    df = table.frame()
     cols = cfg.get("channel_columns") or {}
     cols = cols if isinstance(cols, dict) else {c: c for c in cols}
     groups: dict[str, list[str]] = {}
@@ -159,16 +140,8 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
         groups.setdefault(name, []).append(col)
     for col, spec in ((cfg.get("creatives") or {}).get("spend_columns") or {}).items():
         groups.setdefault(spec[0] if isinstance(spec, list) else spec, []).append(col)
-    # Numbers written as text ("1,234.50") are refused here, with the column
-    # and the first bad value, before any check adds them up. Never converted.
-    # Controls too (0.12.3): a text one ("na", "promo") stopped the check with
-    # a TypeError.
     controls = list(cfg.get("control_columns") or [])
-    _check_dates(csv if csv.exists() else Path(cfg["csv_path"]), df, cfg["date_column"])
-    number_columns.check_frame(csv if csv.exists() else Path(cfg["csv_path"]), df,
-                               [cfg["target_column"], *(c for members in groups.values() for c in members),
-                                *controls])
-    geo = cfg.get("geo_column")
+    geo = table.region
     if not geo:                             # refused before 0.12.3
         geo = NATIONAL
         df[geo] = "national"
@@ -186,7 +159,7 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
     # The readiness questionnaire (readiness.json in the config's folder) adds
     # what the business knows: mediators, drivers, currency, expected events.
     rpath = Path(readiness) if readiness else cfg_path.parent / questionnaire.FILE_NAME
-    rd = questionnaire.apply(rpath if rpath.exists() else None,
+    rd = questionnaire.apply(rpath if readiness is not False and rpath.exists() else None,
                              columns=[c for c in df.columns if c != NATIONAL],
                              channels=list(groups), controls=controls,
                              outcome=cfg["target_column"], weeks=[str(d) for d in df[cfg["date_column"]]],
@@ -201,7 +174,7 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
     declared = {"control_columns": controls, **{f"diagnosis.{k}": list(diag.get(k) or [])
                                                 for k in ("drivers", "mediators", "monthly")}}
     absent = {k: [c for c in v if c not in df.columns] for k, v in declared.items()}
-    return Panel(not_columns={k: v for k, v in absent.items() if v}, no_spend=no_spend,
+    return Panel(not_columns={k: v for k, v in absent.items() if v}, no_spend=no_spend, problems=table.problems,
                  df=df, date=cfg["date_column"], geo=geo, outcome=cfg["target_column"],
                  channels=list(groups), controls=controls, members={k: list(v) for k, v in groups.items()},
                  currency=cfg_currency or rd.currency,
@@ -324,7 +297,7 @@ def structure(p: Panel) -> list[dict]:
     used = [p.outcome] + p.channels + p.controls
     nan = {c: int(df[c].isna().sum()) for c in used if c in df.columns and df[c].isna().any()}
     neg = {c: int((df[c] < 0).sum()) for c in p.channels if (df[c] < 0).any()}
-    bad_y = int((df[p.outcome] <= 0).sum())
+    bad_y, neg_y = int((df[p.outcome] <= 0).sum()), int((df[p.outcome] < 0).sum())
     # For a channel made of several columns, which of them the values are
     # missing from: the channel's own name isn't a column the reader has.
     parts_of = {c: {m: int(df[m].isna().sum()) for m in p.members.get(c, [])
@@ -338,10 +311,11 @@ def structure(p: Panel) -> list[dict]:
     if nan or neg or bad_y:
         parts = ([f"empty values in {', '.join(_where(c, k) for c, k in nan.items())}"] if nan else []) + \
                 ([f"negative spend in {', '.join(f'{_label(c)} ({k})' for c, k in neg.items())}"] if neg else []) + \
-                ([f"{count(bad_y, 'row')} with zero or negative {p.outcome}"] if bad_y else [])
+                ([f"negative {p.outcome} in {count(neg_y, 'row')}"] if neg_y else []) + \
+                ([f"{p.outcome} of zero in {count(bad_y - neg_y, 'row')}"] if bad_y > neg_y else [])
         out.append(_c("structure.values", "block", "Bad values: " + "; ".join(parts) + ".",
                       empty=nan, empty_columns=parts_of, negative_spend=neg,
-                      outcome_not_positive=bad_y))
+                      outcome=p.outcome, outcome_not_positive=bad_y, outcome_negative=neg_y, rows=len(df)))
     else:
         out.append(_c("structure.values", "pass", "No empty, negative or non-positive values."))
 
@@ -371,6 +345,10 @@ def structure(p: Panel) -> list[dict]:
     else:
         out.append(_c("structure.zero_spend", "pass",
                       f"No channel is dark for {ZERO_RUN_WEEKS} weeks in a row."))
+    if p.problems and not any(c["status"] == "block" for c in out):
+        # The checks above look at the outcome, spend and controls. Every engine
+        # also refuses an empty population, say, so the check can't pass it.
+        out.append(_c("structure.file", "block", " ".join(e.what for e in p.problems)))
     return out
 
 

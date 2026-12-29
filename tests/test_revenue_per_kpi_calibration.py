@@ -7,13 +7,14 @@ Fitting without calibration still works.
 
 from __future__ import annotations
 
+import datetime
 import json
 
 import pytest
 
 from rapid_mmm import calibrate, registry
 from rapid_mmm import meridian_export as mx
-from test_calibrate import _pull, workspace  # noqa: F401  (a fixture)
+from test_calibrate import GEOS, _pull, workspace  # noqa: F401  (a fixture)
 from test_registry import go_dark
 
 COLS = {"time": "week", "geo": "geo", "kpi": "orders", "revenue_per_kpi": "price"}
@@ -102,7 +103,12 @@ def test_the_fit_command_fits_and_exports_without_calibration(tests_on_both, mon
     """The whole command with Meridian's own steps standing in: what reaches
     the fit holds no prior, and the export records why."""
     ws, seen = tests_on_both, {}
-    cfg = {"csv_path": str(ws / "data.csv"), **MODEL, "media_spend_to_channel": {"tv_spend": "tv"}}
+    # Weekly, with the columns the config names: the command checks it first.
+    weeks = [datetime.date(2026, 1, 5) + datetime.timedelta(weeks=k) for k in range(52)]
+    lines = [f"{d},{g},{12 + (3 * i + k) % 5},80,{100 + (7 * k + i) % 30}"
+             for k, d in enumerate(weeks) for i, g in enumerate(GEOS)]
+    (ws / "orders.csv").write_text("\n".join(["week,geo,orders,price,tv_spend", *lines]) + "\n", encoding="utf-8")
+    cfg = {"csv_path": str(ws / "orders.csv"), **MODEL, "media_spend_to_channel": {"tv_spend": "tv"}}
     (ws / "cfg.json").write_text(json.dumps(cfg), encoding="utf-8")
 
     def export(mmm, args, calibration_tests=None):
@@ -120,6 +126,7 @@ def test_the_fit_command_fits_and_exports_without_calibration(tests_on_both, mon
     info = json.loads((ws / "out" / "model_info.json").read_text(encoding="utf-8"))
     assert info["calibration_experiments"]["used"] == []
     assert "revenue_per_kpi" in capsys.readouterr().out
+    assert "data_check" not in info                     # the check ran and found nothing to skip
 
 
 @pytest.mark.parametrize("kpi_type", ["revenue", None])

@@ -68,6 +68,10 @@ diagnose_data(config: str, experiments: str | None = None, strict: bool = False)
 - Robyn's fit is in R and isn't covered here. The diagnosis can still be run
   on its data by hand.
 
+*Superseded 2026-12-28 by [the check before every fit](../commands.md#the-check-before-every-fit):
+it always runs, for Robyn and the ARIMA benchmark too. `--strict-data` only
+writes `diagnosis.json`.*
+
 ## The checks
 
 Thresholds marked *existing* are already in the code or the learnings and are

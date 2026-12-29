@@ -200,11 +200,12 @@ def test_the_command_in_the_steps_runs(run, monkeypatch):
     monkeypatch.setattr("rapid_mmm.arima_benchmark.run", lambda config, *a: asked.update(config) or {
         "model_info": {"primary": None, "secondary": None, "notes": {}}})
     monkeypatch.setattr("rapid_mmm.arima_benchmark.write_benchmark", lambda export, out: asked.update(out=out) or out)
-    (path.parent / "fit_config.json").write_text('{"read": true}', encoding="utf-8")
+    config = json.loads((F / "configs" / "hb.json").read_text(encoding="utf-8")) | {"csv_path": str(F / "weekly.csv")}
+    (path.parent / "fit_config.json").write_text(json.dumps(config), encoding="utf-8")
     monkeypatch.chdir(path.parent)
     assert commands.COMMANDS[name] == ("arima_benchmark", "main", "arima")
     arima_benchmark.main(args)
-    assert asked == {"read": True, "out": "arima"}
+    assert asked == {**config, "out": "arima"}
 
 
 def test_one_that_cant_be_compared_is_named_and_keeps_its_verdict(run, tmp_path):

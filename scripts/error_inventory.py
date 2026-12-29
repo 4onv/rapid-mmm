@@ -74,12 +74,15 @@ SURFACES = [
     ("number_columns.py", "every reader of the data file: init, check and report commands; "
                           "diagnose_data, grade_models, design, recommend and analyze tools"),
     ("missing_weeks.py", "fit commands; prior-check and ARIMA benchmark commands; re-exports that read the data file"),
+    ("data_file.py", "every reader of the data file: init, check, report, fit, prior-check and ARIMA benchmark "
+                     "commands; diagnose_data, grade_models, design, recommend and analyze tools"),
+    ("data_check.py", "fit commands (all engines); benchmark-arima and schedule commands"),
     ("carryover.py", "MCP: design_experiment; fit commands (calibration)"),
     ("registry.py", "MCP: experiment tools; analyze-experiment command; fit commands"),
     ("analysis.py", "MCP: analyze_experiment; analyze-experiment command"),
     ("methods/", "MCP: analyze_experiment; analyze-experiment command"),
     ("diagnose/questionnaire.py", "MCP (returned): readiness_questionnaire"),
-    ("diagnose/", "MCP: diagnose_data; diagnose command; fit --strict-data"),
+    ("diagnose/", "MCP: diagnose_data; diagnose command; every fit command's data check"),
     ("knowledge/", "MCP: diagnose_data, grade_models; diagnose command"),
     ("grading.py", "MCP (returned): grade_models"),
     ("grades.py", "MCP: grade_models"),

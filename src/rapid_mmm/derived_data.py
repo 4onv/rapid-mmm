@@ -26,6 +26,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import data_file
 from .errors import UserValueError
 
 NOTE_GLOB = "data_derivation_*.json"
@@ -35,7 +36,8 @@ def add_constant_column(text: str, column: str, value) -> str:
     """``text`` (a CSV) with ``column`` = ``value`` appended to every row,
     written as scripts/business_c_meridian.py has always written it."""
     out = io.StringIO(newline="")
-    r = csv.DictReader(io.StringIO(text, newline=""))
+    # An empty row at the end would no longer be empty with a value in it.
+    r = csv.DictReader(io.StringIO(data_file.clean("the source file", text), newline=""))
     if column in (r.fieldnames or []):
         raise UserValueError(
             what=f"the recorded step adds a {column} column, but the source file already has one.",

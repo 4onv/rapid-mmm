@@ -32,10 +32,10 @@ runs where Meridian runs.
 """
 from __future__ import annotations
 
-import csv
 import math
 from pathlib import Path
 
+from . import data_file
 from .errors import InternalError, UserValueError
 from .registry import calibration_se
 
@@ -61,19 +61,16 @@ def region_history(weekly_csv: str | Path, channel: str, geos, *, period=None,
     col = f"{channel}_spend"
     tot = mine = 0.0
     on: dict[str, list[float]] = {}
-    # utf-8-sig: Excel's "CSV UTF-8" starts with a byte-order mark, which
-    # plain utf-8 leaves in the first column's name.
-    with open(weekly_csv, newline="", encoding="utf-8-sig") as f:
-        for row in csv.DictReader(f):
-            d = row[date_col]
-            if (lo and d < lo) or (hi and d > hi):
-                continue
-            v = float(row[col] or 0)
-            tot += v
-            if row[geo_col] in geos:
-                mine += v
-                if v > 0:
-                    on.setdefault(d, []).append(v)
+    for row in data_file.records(weekly_csv, date_col):
+        d = row[date_col]
+        if (lo and d < lo) or (hi and d > hi):
+            continue
+        v = float(row[col] or 0)
+        tot += v
+        if row[geo_col] in geos:
+            mine += v
+            if v > 0:
+                on.setdefault(d, []).append(v)
     weeks_on = len(on)
     return {"share": mine / tot if tot else 0.0, "weeks_on": weeks_on,
             "mean_on_week": (mine / weeks_on) if weeks_on else 0.0}

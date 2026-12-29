@@ -388,6 +388,20 @@ def test_the_fit_command_keeps_what_the_last_fit_was_told(capsys, here):
     assert fit["args"] == ["--outcome", "kpi", "--currency", "EUR", "--model-name", "hb-mmm", "--draws", "1000"]
 
 
+def test_a_reason_to_skip_the_check_goes_to_every_fit(capsys, here):
+    """Each fit checks its data itself, and saves the reason with its model.
+    The refresh leaves its own check out, or it would stop first."""
+    assert run(capsys, "add", "--yes")[0] == 0
+    assert record()["check_data"] is True and "--skip-check" not in record()["fits"][0]["args"]
+    assert run(capsys, "add", "--yes", "--skip-check", "new brand, 40 weeks")[0] == 0
+    assert record()["check_data"] is False
+    assert record()["fits"][0]["args"][-1] == "--skip-check=new brand, 40 weeks"
+    before = record()
+    code, out = run(capsys, "add", "--yes", "--skip-check", " ")
+    assert code == 1 and record() == before
+    three_parts(out)
+
+
 def test_meridian_takes_no_outcome_and_robyn_gets_its_python(capsys, here):
     for engine in ("meridian", "robyn"):
         fitted(here / "rapid-mmm-models", engine, outcome="kpi")

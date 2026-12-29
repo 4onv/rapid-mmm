@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-from . import regions
+from . import data_file, regions
 from .errors import InternalError, UserValueError
 from .number_columns import is_number
 from .textfiles import open_text, write_text
@@ -216,19 +216,18 @@ def spend_range(csv_path: str | Path, date_col: str, columns: dict[str, str],
     exclude = exclude or []
     nat: dict[str, dict[str, float]] = {}
     geo: dict[str, dict[str, dict[str, float]]] = {}
-    with Path(csv_path).open(newline="", encoding="utf-8-sig") as f:   # a BOM, as Excel writes
-        for row in csv.DictReader(f):
-            d = str(row[date_col])[:10]
-            if any(lo <= d <= hi for lo, hi in exclude):
-                continue
-            g = row.get(geo_col) if geo_col else None
-            for col, ch in columns.items():
-                v = float(row.get(col) or 0.0)
-                nat.setdefault(ch, {})
-                nat[ch][d] = nat[ch].get(d, 0.0) + v
-                if g:
-                    gd = geo.setdefault(g, {}).setdefault(ch, {})
-                    gd[d] = gd.get(d, 0.0) + v
+    for row in data_file.records(csv_path, date_col):
+        d = str(row[date_col])[:10]
+        if any(lo <= d <= hi for lo, hi in exclude):
+            continue
+        g = row.get(geo_col) if geo_col else None
+        for col, ch in columns.items():
+            v = float(row.get(col) or 0.0)
+            nat.setdefault(ch, {})
+            nat[ch][d] = nat[ch].get(d, 0.0) + v
+            if g:
+                gd = geo.setdefault(g, {}).setdefault(ch, {})
+                gd[d] = gd.get(d, 0.0) + v
     out = {"national": {ch: st for ch, by in nat.items() if (st := _range_stats(by))}}
     if geo:
         out["geo"] = {g: {ch: st for ch, by in chans.items() if (st := _range_stats(by))}
@@ -291,7 +290,7 @@ def carryover_entry(convention: str, decay_function: str, values, *, n_lags: int
 # What a re-export from a saved model can't rebuild without the fit's
 # config and registry state, so it keeps them from the export it replaces.
 CARRY_FORWARD = ("calibration", "calibration_experiments", "data_fingerprint",
-                 "spend_range", "spend_range_geo", "spend_range_weeks")
+                 "spend_range", "spend_range_geo", "spend_range_weeks", "data_check")
 
 
 CONTRACTION_DRAWS = 1000        # Phase 3 round 2 (R4): prior and posterior ROI draws for contraction

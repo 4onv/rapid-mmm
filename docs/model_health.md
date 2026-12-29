@@ -56,6 +56,7 @@ Robyn doesn't sample, so the first three rows don't apply to it.
 | A holdout Robyn's search has seen | REVIEW | Robyn |
 | A region in the data is missing from the model | FAIL | hb, PyMC-Marketing, Meridian |
 | The model was fitted on data with region-weeks or weeks missing | REVIEW | every export that records its weeks |
+| The model was fitted with [`--skip-check`](commands.md#the-check-before-every-fit), past a problem in its data | REVIEW, with the reason given | all four |
 
 Meridian also runs its own review (baseline, posterior predictive check and
 others). Its results count as they are, except convergence, which follows
