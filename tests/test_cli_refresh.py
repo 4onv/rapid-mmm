@@ -7,10 +7,13 @@ last tests run the real report, dashboard and grading on business F.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import shutil
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -564,6 +567,68 @@ def test_a_schedule_with_a_reason_runs(capsys, project, fits):
         f["args"] = ["--skip-check=new brand, 40 weeks"]
     path.write_text(json.dumps(spec), encoding="utf-8")
     assert run(capsys)[0] == 0 and len(fits.ran) == 2
+
+
+def warning_of(folder: Path, column: str = "tv_spend", n: int = 120, at: int = 61, high: int = 9000, skip=None) -> str:
+    """What the check before a fit really prints about one very large week."""
+    pytest.importorskip("pandas")
+    from rapid_mmm import data_check
+    folder.mkdir()
+    weeks = [f"{date(2023, 1, 2) + timedelta(weeks=i)},{50_000 + i},{high if i == at else 1000}" for i in range(n)]
+    (folder / "w.csv").write_text("\n".join([f"date,revenue,{column}", *weeks]) + "\n", encoding="utf-8")
+    config = {"csv_path": str(folder / "w.csv"), "date_column": "date", "target_column": "revenue", "geo_column": None,
+              "channel_columns": {column: "tv"}, "control_columns": [], "currency": "USD"}
+    (folder / "c.json").write_text(json.dumps(config), encoding="utf-8")
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        record = data_check.before_fit(folder / "c.json", config, extra="hb", command="a fit", skip=skip)
+    assert bool(record) == bool(skip)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("ends", ["done", "a fit fails", "a later refresh finishes it"])
+def test_what_a_fit_warns_about_its_data_is_in_the_summary(capsys, tmp_path, project, fits, ends):
+    said = warning_of(tmp_path / "data")
+    line = ("Note: the data check warns: Spend far above its own history: tv_spend 9,000 on 2024-03-04 (row 63), 9 times "
+            "its usual high. Check for a typing mistake; if it's real, nothing needs changing. The fit goes on.")
+    assert said == line + "\n"
+    fits.during = lambda: print(f"Sampling: 10%\n{said}Sampling: 100%")      # both fits read the same data
+    fits.fails = None if ends == "done" else "hb"
+    assert run(capsys)[0] == (0 if ends == "done" else 1)
+    if ends == "a later refresh finishes it":               # pymc isn't fitted again, so it says nothing itself
+        fits.fails, fits.ran, fits.during = None, [], None
+        assert run(capsys)[0] == 0 and fits.ran == ["hb"]
+    summary = last("summary.txt")
+    assert summary.splitlines().count(line) == 1 and "Sampling" not in summary
+    assert last("log.txt").count("the data check warns") == (0 if ends.startswith("a later") else 2)
+
+
+def test_two_fits_that_warn_about_different_weeks_are_both_in_the_summary(capsys, tmp_path, project, fits):
+    said = [warning_of(tmp_path / c, f"{c}_spend") for c in ("tv", "radio")]
+    lines = [s.strip() for s in said]
+    fits.during = lambda: print(said.pop(0), end="")
+    assert run(capsys)[0] == 0
+    assert [x for x in last("summary.txt").splitlines() if "the data check warns" in x] == lines
+
+
+def test_a_fit_keeps_only_what_it_said_itself(capsys, tmp_path, monkeypatch, project, fits):
+    said = [warning_of(tmp_path / "data"), ""]              # both write to one log
+    fits.during = lambda: print(said.pop(0), end="")
+    monkeypatch.setattr(refresh, "build_report", lambda *a: pytest.fail("the report stops"))
+    with pytest.raises(pytest.fail.Exception):
+        run(capsys)
+    fitted = json.loads((home() / "state.json").read_text(encoding="utf-8"))["fitted"]
+    assert {Path(out).name: len(f["warned"]) for out, f in fitted.items()} == {"pymc": 1, "hb": 0}
+
+
+def test_a_reason_for_something_else_doesnt_hide_a_week_of_spend(capsys, tmp_path, project, fits):
+    """The schedule's reason is about 45 weeks of history. A later typing
+    mistake is fitted past on that reason too, and the fit names it in its
+    note about the reason."""
+    said = warning_of(tmp_path / "data", n=45, at=30, high=1_000_000, skip="new brand, 45 weeks")
+    assert "1,000,000 on 2023-07-31 (row 32)" in said and "the data check warns" not in said
+    fits.during = lambda: print(said, end="")
+    assert run(capsys)[0] == 0
+    assert last("summary.txt").splitlines().count(said.strip()) == 1
 
 
 def test_a_missing_data_file_is_a_failed_refresh(capsys, project, fits):

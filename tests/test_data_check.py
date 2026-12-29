@@ -286,6 +286,14 @@ def test_the_report_and_the_dashboard_give_the_reason_as_typed(skipped, lang, st
     assert "TV" in said and tail in plain(said)
 
 
+def test_the_dashboard_names_the_channel_and_region_of_a_week_of_spend():
+    from rapid_mmm import dashboard
+    page = {"m": {"health": {"checks": [{"name": "Data check", "status": "REVIEW", "record": {"reason": WHY, "problems": [
+        {"code": "spend_spike", "channels": ["tv"], "series": [["tv", "north_west"]]}]}}]}}}
+    dashboard.add_health_text(page, {"channels": {"tv": "TV"}, "models": {}})
+    assert "TV spend in North West, where one week is larger" in page["m"]["health_text"]["checks"][0]
+
+
 def test_a_re_export_of_the_same_fit_keeps_the_record(tmp_path):
     assert "data_check" in CARRY_FORWARD
     out, model = tmp_path / "out", tmp_path / "model"

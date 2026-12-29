@@ -36,9 +36,9 @@ the spend that started with it, and `rapid-mmm check` refuses a week with no
 sales.
 
 **National data** (no region column, or one region) is checked for missing
-and repeated weeks against the calendar. The check doesn't look for
-anomalous weeks there, since it finds them by comparing regions: it says so,
-so plot the outcome by week yourself.
+and repeated weeks against the calendar. With no regions to compare, each week
+of the outcome is compared with the weeks around it
+([the outcome](#weekly_salescsv-the-outcome)).
 
 **Numbers are plain numbers.** The outcome, spend and control columns are written
 like `1234.50`: no thousands separators, currency signs, percent signs or
@@ -79,6 +79,25 @@ A competitor's spend isn't your media: put it in `control_columns`.
 
 - Whether a column named as a competitor's (`competitor`, `comp_`, `rival`)
   is set as media (`structure.competitor_media`). It warns, never blocks.
+- Whether a week of spend is far above the others, in each region. This needs
+  at least 8 other weeks with spend:
+  - a channel's week that is more than all its other weeks put together
+    **blocks** (`structure.spend_spike`), with the channel's spend columns
+    added up. `--skip-check` gets past it, for
+    [a burst that is real](commands.md#the-check-before-every-fit);
+  - a week of any spend column over 5 times the 90th percentile of its other
+    weeks with spend warns (`contents.spend`). A fit prints this warning too.
+- Whether spend figures may be missing. Both warn, and neither repeats a
+  channel already named for a dark run of 26 weeks:
+  - 4 or more weeks of zero in a row, inside a channel that spends in at least
+    80% of its other weeks, when that is over twice its longest other pause
+    (`contents.zero_runs`);
+  - 13 or more weeks of zero before a channel's first spend or after its last,
+    when it starts or stops at half its usual level or more, and never paused
+    for even half as long (`contents.starts_and_stops`). Regions are added up.
+- These rules have [two known gaps](commands.md#what-the-check-can-miss): two
+  stretches of missing spend of similar length, and one region's typing mistake
+  once the regions are added up.
 - Whether each channel's spend varies enough, and is on air often enough,
   to be measured (`identifiability.*`):
   - a dark run of 26 weeks or more;
@@ -105,6 +124,21 @@ predict.
 - A high or low event in a geo is flagged.
 - A low one is explained only when a driver you declared under
   `diagnosis.drivers` is at its lowest 5% that week.
+
+That check compares regions. **With one series** (`contents.outcome`), a week
+is flagged when it is at least 1.5 times the median of the 4 weeks on either
+side of it, or under two thirds of it, and stands more than 5 robust standard
+deviations out. A week that moved the same way a year earlier or later is a
+season, and isn't flagged. With under two years of data the check can't tell,
+and says so.
+
+It also checks, by region or not:
+
+- one week larger than all the others put together (`structure.outcome_spike`).
+  This **blocks** the fit, and `--skip-check` doesn't get past it;
+- whether the outcome and the spend are in the same units (`contents.units`).
+  It warns when revenue is less than the total spend or over 1,000 times it,
+  and when a count, such as orders, is more than 10 for every 1 of spend.
 
 ### `weekly_controls.csv`: what moves sales besides media
 

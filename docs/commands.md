@@ -248,8 +248,8 @@ rapid-mmm-models/
   written: they hold the column roles, which stay right, so fix the data
   file and run `rapid-mmm check` again. Without the `diagnose` extra the
   check isn't run; `init` says so and prints the command that adds it.
-  National data (no `--geo`) is checked too, except for anomalous weeks,
-  which the check finds by comparing regions; it says so.
+  National data (no `--geo`) is checked too. With no regions to compare, each
+  week of the outcome is compared with the weeks around it.
   Revenue, spend or a control written as text (`"1,234.50"`, `"yes"`) is
   refused before anything is written.
 - **The data's full path.** Every config names the CSV by its full path,
@@ -413,10 +413,11 @@ Grok Build; their guides give the steps.
 rapid-mmm check rapid-mmm-models/configs/hb.json
 ```
 
-The data check, before any fit: structure, anomalies, what the data can
-and can't tell apart, confounding, experiments and the readiness
-questionnaire. It is `rapid-mmm-diagnose` under the one name, takes any
-engine's fit config, and needs the `diagnose` extra.
+The data check, before any fit: structure, figures that look wrong,
+anomalies, what the data can and can't tell apart, confounding, experiments
+and the readiness questionnaire ([what it looks for](data_requirements.md)).
+It is `rapid-mmm-diagnose` under the one name, takes any engine's fit config,
+and needs the `diagnose` extra.
 
 | Flag | What it does |
 | --- | --- |
@@ -434,19 +435,39 @@ If the config's data file is no longer where the config says (`init`
 writes the CSV's full path, and files move), check says so, with the
 path, before it reads anything.
 
+### What the check can miss
+
+- **Two gaps of similar length in one channel's spend.** A gap is named only
+  when it is over twice as long as the channel's longest other pause. If two
+  stretches of weeks are missing and neither is over twice the other, each
+  looks like one of the channel's usual pauses, and nothing is said.
+- **A typing mistake in one region, once the regions are added up.** In a file
+  by region, a week typed 1,000 times too high usually stops the fit. In a
+  national file the other regions' spend hides part of it, so it usually gets a
+  warning and the fit goes on. If you have the figures by region, check that
+  file.
+
 ### The check before every fit
 
 Every fit command, and the no-media benchmark, runs this check first. If it
 says "not ready", the fit doesn't start and you get the findings. On
 business F (12 regions, 156 weeks) it added about 1.4 seconds.
 
-Three problems can be skipped, because a model can still be fitted on such
+One warning is repeated here, because it may be a typing mistake: a week of
+spend far above its own history. The fit prints it and goes on. A
+[scheduled refresh](#schedule) also writes it to its `summary.txt`, with
+anything a `--skip-check` reason in the schedule let the fit past. For the
+other warnings, run `rapid-mmm check`.
+
+Four problems can be skipped, because a model can still be fitted on such
 data, with less certainty:
 
 - under 52 weeks of history;
 - a channel with no spend in any week, with PyMC-Marketing only (hb and Robyn
   can't fit one, and it hasn't been tried with Meridian);
-- weeks with an outcome of zero.
+- weeks with an outcome of zero;
+- one week of a channel's spend larger than all its other weeks put together.
+  That is usually a typing mistake, and sometimes a real burst.
 
 ```powershell
 rapid-mmm-fit-hb --config hb.json --out results/hb --skip-check "new brand, only 40 weeks of sales"
@@ -462,8 +483,17 @@ outcome, a missing, repeated or misdated week, a date that isn't
 YYYY-MM-DD, or a column the config names and the file lacks. The message
 says which row, and what to write instead.
 
+One week of the outcome larger than all the others put together stops it too.
+A model could be fitted on it, but would mostly describe that week. If the
+figure is real, start the data after that week, or end it before.
+
+`rapid-mmm report` checks its weekly data the same way. It builds past one of
+the four when every model in the run was fitted past it, in the same channels
+and regions, and shows the reason on the model health slide.
+
 `--strict-data` also writes every check's detail to `diagnosis.json` in the
-output folder.
+output folder. That file has the spend or outcome of the weeks it names, so
+look at it before you share the folder.
 
 ## health
 
@@ -623,10 +653,11 @@ the same data continues from there.
 
 Each run has its own folder, `schedules/<name>/runs/<time>/` in the
 [user folder](#doctor), with `summary.txt` (what refreshed, each model's
-health, or what stopped it) and `log.txt` (everything the commands
-printed). Nothing sends you a message when a refresh fails:
-`rapid-mmm schedule list` shows how the last one ended, and says if one
-was cut off and is waiting to be put back.
+health, any week of spend far above the rest, what a `--skip-check` reason
+let a fit past, or what stopped it) and
+`log.txt` (everything the commands printed). Nothing sends you a message
+when a refresh fails: `rapid-mmm schedule list` shows how the last one
+ended, and says if one was cut off and is waiting to be put back.
 
 Good to know:
 

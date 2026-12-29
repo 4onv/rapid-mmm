@@ -33,6 +33,8 @@ from pathlib import Path
 
 from .. import derived_data, errors
 from ..data_check import OPTION as SKIP_CHECK
+from ..data_check import PAST as PAST_CHECK
+from ..data_check import WARNS as DATA_WARNS
 from ..errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
 from ..export_common import config_sha256, data_fingerprint
 from ..textfiles import open_text, write_text
@@ -398,6 +400,12 @@ class Refresh:
         print(line, flush=True)
         self.summary.append(line)
 
+    def warned(self, line: str) -> None:
+        """What a fit said about its data, once for all the fits on it. Its
+        own output already has it in the log."""
+        if line not in self.summary:
+            self.summary.append(line)
+
     def save(self) -> None:
         _replace(self.home / "state.json", (json.dumps(self.state, indent=1) + "\n").encode("utf-8"))
 
@@ -490,8 +498,12 @@ class Refresh:
         name, out, staged = Path(fit["out"]).name, Path(fit["out"]), self.staged(fit)
         kept = self.state.setdefault("fitted", {})
         mark = {"data": fit["data"], "config": fit["config_sha"], "command": self.command(fit)}
-        if kept.get(fit["out"]) == mark and staged.is_dir():
+        before = dict(kept.get(fit["out"]) or {})
+        warned = before.pop("warned", [])
+        if before == mark and staged.is_dir():
             self.say(f"Fitted: {name}, by an earlier refresh that stopped after it.")
+            for line in warned:
+                self.warned(line)
             return
         kept.pop(fit["out"], None)
         self.save()
@@ -516,6 +528,9 @@ class Refresh:
                     "schedule was set up.",
                 next_step=f"put it back, or run rapid-mmm setup {fit['engine']} in the project's folder and set the "
                           "schedule up again: rapid-mmm schedule add.") from None
+        warned = [line for line in self.log_text()[at:].splitlines() if line.startswith((DATA_WARNS, PAST_CHECK))]
+        for line in warned:
+            self.warned(line)
         if code != 0:
             shutil.rmtree(staged, ignore_errors=True)
             raise UserRuntimeError(
@@ -524,7 +539,7 @@ class Refresh:
                 next_step=f"fix what it names, then run it again: rapid-mmm schedule run {self.spec['name']}")
         self.at_home(fit)
         self.same_data(fit)                # before the fit counts as one on this data
-        kept[fit["out"]] = mark
+        kept[fit["out"]] = {**mark, "warned": warned}
         self.save()
         self.say(f"Fitted: {name} in {_minutes(time.monotonic() - began)}, health {health(staged)}.")
 

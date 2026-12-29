@@ -4,6 +4,7 @@ file's totals. One kind of damage per file, on business F by region and on
 its regions added up into one national series."""
 
 import datetime
+import json
 import random
 import zlib
 
@@ -12,8 +13,9 @@ import pytest
 pytest.importorskip("pandas")
 
 from rapid_mmm.data_file import find, look, roles
+from rapid_mmm.diagnose import DataNotReady
 from rapid_mmm.errors import UserValueError
-from weekly_files import NUMBERS, as_csv, config, national, read_all, regional, the_check
+from weekly_files import NUMBERS, SPEND, as_csv, config, national, read_all, regional, the_check
 
 BASES = {"by region": regional(), "national": national()}
 SAME = None                     # read, with the clean totals
@@ -144,6 +146,104 @@ FILES = {               # {damage: (csv options, encoding, end of line, phrase o
     "Windows line endings": ({}, "utf-8", "\r\n", SAME),
     "semicolons": ({"delimiter": ";"}, "utf-8", "\n", "has no column 'date'"),
 }
+
+
+# What the reader can read and the data check judges: {damage: (how, the check
+# that says so, block or warn, a phrase of it)}. Each is one change to the file.
+def typed(column, times, at=61):
+    """One region's week (or one national week) with a figure that is off by ``times``."""
+    def damage(rows, rng):
+        row = next(r for r in rows if r["date"] == sorted({x["date"] for x in rows})[at] and r.get("geo") == rows[0].get("geo"))
+        row[column] = f"{float(row[column]) * times:.2f}"
+        return rows
+    return damage
+
+
+def off_air(column, first, last, one_region=False):
+    def damage(rows, rng):
+        weeks = set(sorted({r["date"] for r in rows})[first:last])
+        for r in rows:
+            if r["date"] in weeks and (not one_region or r.get("geo") == rows[0].get("geo")):
+                r[column] = "0"
+        return rows
+    return damage
+
+
+def rescaled(columns, times):
+    return lambda rows, rng: [{**r, **{c: f"{float(r[c]) * times:.6f}" for c in columns}} for r in rows]
+
+
+CONTENTS = {
+    "a week of spend without its decimal point": (
+        typed("social_spend", 1000), "structure.spend_spike", "block", "more than all its other weeks"),
+    "a week of revenue typed a thousand times too high": (
+        typed("revenue", 1000), "structure.outcome_spike", "block", "more than all its other weeks"),
+    "a week of spend with a digit too many": (typed("social_spend", 20), "contents.spend", "warn", "times its usual high"),
+    "a week of revenue with a digit too many": (
+        typed("revenue", 10), {"by region": "anomalies", "national": "contents.outcome"}, "warn", ""),
+    "a week of revenue cut short": (
+        typed("revenue", 0.1), {"by region": "anomalies", "national": "contents.outcome"}, "warn", ""),
+    "six weeks of spend lost as zeros": (
+        off_air("search_spend", 60, 66, one_region=True), "contents.zero_runs", "warn", "6 weeks from"),
+    "a channel's first weeks lost as zeros": (
+        off_air("search_spend", 0, 20), "contents.starts_and_stops", "warn", "Search starts abruptly on"),
+    "a channel's last weeks lost as zeros": (
+        off_air("search_spend", 140, 156), "contents.starts_and_stops", "warn", "Search stops abruptly after"),
+    "revenue in thousands": (rescaled(["revenue"], 0.001), "contents.units", "warn", "less than the spend"),
+    "spend in thousands": (rescaled(list(SPEND), 0.001), "contents.units", "warn", "times the media spend"),
+}
+NEW = {"structure.spend_spike", "structure.outcome_spike", "contents.spend", "contents.outcome", "contents.zero_runs",
+       "contents.starts_and_stops", "contents.units"}
+
+
+@pytest.mark.parametrize("base", BASES)
+@pytest.mark.parametrize("damage", CONTENTS)
+def test_figures_that_can_be_read_and_look_wrong(tmp_path, base, damage):
+    """Every reader gives the figures in the file; the check says what is
+    odd about them, and a fit stops where it blocks."""
+    from rapid_mmm import data_check
+    from rapid_mmm.diagnose import checks, diagnose
+    from weekly_files import meridian_config
+
+    how, name, status, phrase = CONTENTS[damage]
+    name = name[base] if isinstance(name, dict) else name
+    geo = base == "by region"
+    rows = how([dict(r) for r in BASES[base]], random.Random(1))
+    path = tmp_path / "weekly.csv"
+    path.write_text(as_csv(rows), encoding="utf-8", newline="")
+    totals = {c: sum(float(r[c]) for r in rows) for c in NUMBERS}
+    for reader, answer in read_all(path, geo).items():
+        assert not isinstance(answer, UserValueError), (reader, answer.what)
+        assert answer == pytest.approx({c: totals[c] for c in answer}, rel=1e-9), reader
+
+    cfg = tmp_path / "c.json"
+    cfg.write_text(json.dumps(config(path, geo)), encoding="utf-8")
+    found = {c["check"]: c for c in (checks.structure(checks.load(cfg)) if status == "block" else diagnose(cfg)["checks"])}
+    assert found[name]["status"] == status and phrase in found[name]["finding"], found[name]
+    assert {k for k in NEW & set(found) if found[k]["status"] != "pass"} <= {name}      # and nothing else new
+    for engine in ("hb", "pymc", "meridian", "robyn", "arima"):
+        cfg.write_text(json.dumps((meridian_config if engine == "meridian" else config)(path, geo)), encoding="utf-8")
+        fit = lambda skip=None: data_check.before_fit(       # noqa: E731
+            cfg, json.loads(cfg.read_text(encoding="utf-8")), extra=engine, command="a fit", skip=skip)
+        if status == "warn":
+            assert fit() is None
+            continue
+        with pytest.raises(DataNotReady, match="more than all its other weeks"):
+            fit()
+        if name == "structure.spend_spike":
+            assert fit("a launch")["problems"][0]["code"] == "spend_spike"
+        else:
+            with pytest.raises(DataNotReady, match="more than all its other weeks"):
+                fit("a launch")
+
+
+@pytest.mark.parametrize("base", BASES)
+def test_the_clean_file_raises_none_of_these(tmp_path, base):
+    from rapid_mmm.diagnose import diagnose
+    (tmp_path / "weekly.csv").write_text(as_csv(BASES[base]), encoding="utf-8", newline="")
+    (tmp_path / "c.json").write_text(json.dumps(config(tmp_path / "weekly.csv", base == "by region")), encoding="utf-8")
+    found = {c["check"]: c["status"] for c in diagnose(tmp_path / "c.json")["checks"]}
+    assert {found[k] for k in NEW & set(found)} == {"pass"}
 
 
 def expect(path, geo, phrase):

@@ -13,7 +13,8 @@ pytest.importorskip("pandas")
 
 from rapid_mmm import data_check
 from rapid_mmm.errors import UserValueError
-from weekly_files import as_csv, config, read_all, regional
+import content_rules as rules
+from weekly_files import SPEND, as_csv, config, read_all, regional
 
 REGIONS = sorted({r["geo"] for r in regional()})[:2]
 WEEKS = sorted({r["date"] for r in regional()})[:26]     # the benchmark needs 20
@@ -22,7 +23,7 @@ ONE = [{k: v for k, v in r.items() if k != "geo"} for r in SMALL if r["geo"] == 
 
 NUMBER_CELLS = ["0", "7", " 12.5 ", "+3", "5.", ".5", "1e3", "1E-2", "-0", "-1", "-0.01", "007", "1_000", "1,000", "1.234,5",
                 "$5", "5%", "TRUE", "", " ", "NA", "N/A", "null", "None", "nan", "inf", "-inf", "1e999", "0x10", "1d5",
-                "--5", "\u0661\u0662", "\uff11\uff12", "\u22125", "5\u00a0", "1 000", "=A1", "'5", '"', "5\n", "5\r\n6"]
+                "--5", "\u0661\u0662", "\uff11\uff12", "\u22125", "5\u00a0", "1 000", "=A1", "'5", '"', "5\n", "5\r\n6", "5145330", "91204118.25"]
 DATE_CELLS = [f"{WEEKS[2]} 00:00:00", f"{WEEKS[2]}T00:00", f"{WEEKS[2]} 06:00", f" {WEEKS[2]}", WEEKS[2], "2023-1-9",
               "16/01/2023", "01/16/2023", "2023/01/16", "20230116", "45000", "Total", "", "2023-01-17", "2023-02-30",
               "2099-01-05"]
@@ -82,7 +83,8 @@ def holds(geo, edits, header=None, eol="\n"):
         cfg.write_text(json.dumps(config(path, geo)), encoding="utf-8")
         try:
             found = [c for c in checks.structure(checks.load(cfg)) if c["status"] == "block"]
-            stops = any(data_check._to_skip(c) is None for c in found)
+            # A week that dwarfs the others can be read, so no reader refuses it.
+            stops = any(data_check._to_skip(c) is None for c in found if c["check"] != "structure.outcome_spike")
         except UserValueError:
             stops = True
         assert stops == bool(refused), (found if not stops else "the check stops it, the readers don't", refused)
@@ -92,6 +94,31 @@ def holds(geo, edits, header=None, eol="\n"):
                 for c, total in totals.items():
                     really = math.fsum(float(r[c]) for r in figures)
                     assert total == pytest.approx(really, rel=1e-9, abs=1e-9), (reader, c)
+            spikes_are_as_written(figures, checks.load(cfg), found)
+
+
+def spikes_are_as_written(rows, panel, found):
+    """The rules on what is inside the file, against their text."""
+    from rapid_mmm.diagnose import contents
+    series: dict = {}
+    for r in sorted(rows, key=lambda r: r["date"]):
+        series.setdefault(r.get("geo") if not panel.national else None, []).append(r)
+
+    def written(rule, columns):
+        return {(c, g, day(rs[i])) for c in columns for g, rs in series.items() for i in rule([float(r[c]) for r in rs])}
+    named = {c["check"]: {(s["column"], s["region"], s["date"]) for s in c["details"]["spikes"]} for c in found  # one column a channel
+             if c["check"].endswith("_spike")}
+    assert named.get("structure.spend_spike", set()) == written(rules.spikes, SPEND)
+    assert named.get("structure.outcome_spike", set()) == written(rules.spikes, ["revenue"])
+    assert {(w["column"], w["region"], w["date"]) for w in contents.spend(panel)["details"].get("weeks", [])} == \
+        written(rules.far_above, SPEND)
+    outcome, spend = (math.fsum(float(r[c]) for r in rows for c in cs) for cs in (["revenue"], SPEND))
+    if spend:
+        assert (contents.units(panel)["status"] == "warn") == rules.units_off(outcome, spend)
+
+
+def day(row):
+    return row["date"].strip()[:10]
 
 
 @pytest.mark.parametrize("geo", [True, False])

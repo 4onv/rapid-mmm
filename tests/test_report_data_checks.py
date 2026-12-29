@@ -97,6 +97,131 @@ def test_weekly_data_the_data_check_blocks_are_refused_with_the_findings(messy, 
     assert expected in text
 
 
+@pytest.mark.parametrize("problem", ["short", "burst"])
+def test_a_report_on_models_fitted_past_the_problem_is_built(tmp_path, problem):
+    """--skip-check promises that the report shows the reason. With the weekly
+    data in the run file, the report refused to build."""
+    import pandas as pd
+
+    from rapid_mmm import data_check
+    from rapid_mmm.report import build_report
+
+    df = pd.read_csv(C / "weekly.csv")
+    if problem == "short":
+        df = df[df["date"].isin(sorted(df["date"].unique())[-40:])].reset_index(drop=True)
+    else:
+        df.loc[5, "tv_spend"] = 9e9
+    csv = tmp_path / "weekly.csv"
+    df.to_csv(csv, index=False, lineterminator="\n")
+    folder = tmp_path / "run"
+    folder.mkdir()
+    run = a_run(folder, csv, {k: csv for k in MODELS})
+    config = {**json.loads((folder / "pymc_before.json").read_text(encoding="utf-8")), "csv_path": str(csv)}
+    (folder / "pymc_before.json").write_text(json.dumps(config), encoding="utf-8")
+    record = data_check.before_fit(folder / "pymc_before.json", config, extra="pymc", command="a fit", skip="a new brand")
+    data_check.stamp(folder / "pymc_before", record)
+    with pytest.raises(UserValueError, match="fails the data check"):        # one model says nothing about it
+        rdata.load(run)
+    data_check.stamp(folder / "robyn_before", record)
+    (a17,) = [s for s in build_report(run).slides if s.kicker.startswith("A17")]
+    said = [n for n in a17.footnotes if 'Reason given: "a new brand"' in n]
+    assert len(said) == 2 and all(("40 weeks" if problem == "short" else "tv spend in G06, where") in n for n in said)
+    df.loc[7, "revenue"] = 0.0                              # another problem still stops it
+    df.to_csv(csv, index=False, lineterminator="\n")
+    folder = tmp_path / "zero"
+    folder.mkdir()
+    run = a_run(folder, csv, {k: csv for k in MODELS})
+    for k in MODELS:
+        data_check.stamp(folder / k, record)
+    with pytest.raises(UserValueError, match="revenue of zero in 1 row"):
+        rdata.load(run)
+
+
+def stops(past=(), channels=None, creatives=None, **changed) -> str:
+    """What stops the report on two regions of 120 weeks, "" when nothing
+    does. ``past``: the problems each model was fitted past. ``creatives``:
+    the config's ``creatives.spend_columns``. ``changed``: a column's values
+    by week, in region A or, as ``tv__B``, in region B."""
+    import pandas as pd
+    parts = []
+    for g in ("A", "B"):
+        d = pd.DataFrame({"date": pd.date_range("2023-01-02", periods=120, freq="7D"), "geo": g, "revenue": 500_000.0,
+                          "tv": 1000.0, "ooh": 1000.0, "tv_test": 10.0, "temp": 5.0})
+        for key, weeks in changed.items():
+            column, _, there = key.partition("__")
+            if (there or "A") == g:
+                d.loc[list(weeks), column] = list(weeks.values())
+        parts.append(d)
+    weekly = pd.concat(parts, ignore_index=True)
+    before = weekly.copy()
+    config = {"date_column": "date", "geo_column": "geo", "target_column": "revenue", "control_columns": ["temp"],
+              "channel_columns": channels or {"tv": "tv", "ooh": "ooh"},
+              **({"creatives": {"spend_columns": creatives}} if creatives else {})}
+    try:
+        rdata.check_weekly_data("weekly.csv", weekly, config, skipped=[p and {"reason": "x", "problems": p} for p in past])
+        said = ""
+    except UserValueError as e:
+        said = e.what
+    pd.testing.assert_frame_equal(weekly, before)           # the report goes on with the file's own figures
+    return said
+
+
+def spike(*series) -> dict:
+    return {"code": "spend_spike", "channels": [c for c, _ in series], "series": [list(s) for s in series]}
+
+
+def test_the_report_goes_past_only_what_every_model_was_fitted_past():
+    tv, both, burst = [spike(("tv", "A"))], [spike(("tv", "A"), ("ooh", "B"))], {30: 9e6}
+    assert stops([tv, tv], tv=burst) == stops([both, both], tv=burst, ooh__B=burst) == stops([both, both], tv=burst) == ""
+    assert "The tv column has 9,000,000" in stops([], tv=burst)                     # no model says anything about it
+    assert "The tv column has 9,000,000" in stops([tv, None], tv=burst)
+    assert "geo 'B'" in stops([tv, tv], tv=burst, ooh__B=burst)                     # another channel
+    assert "geo 'B'" in stops([tv, tv], tv=burst, tv__B=burst)                      # another region
+    assert "geo 'B'" in stops([tv, [spike(("ooh", "B"))]], tv=burst, ooh__B=burst)  # each past one of the two
+    zero = [{"code": "zero_outcome", "outcome": "revenue", "rows": 1}]
+    assert stops([zero, zero], revenue={3: 0.0}) == ""
+    assert "empty values in Temp" in stops([zero, zero], revenue={3: 0.0}, temp={5: float("nan")})
+    assert "negative spend in Tv" in stops([zero, zero], revenue={3: 0.0}, tv={5: -1.0}).replace("TV", "Tv")
+    assert "negative revenue in 1 row" in stops([zero, zero], revenue={3: 0.0, 5: -1.0})
+    assert "revenue of zero" in stops([zero, [{**zero[0], "outcome": "orders"}]], revenue={3: 0.0})
+    never, off = [{"code": "no_spend", "channels": ["tv"]}], dict.fromkeys(range(120), 0.0)
+    assert stops([never, never], tv=off, tv__B=off) == ""
+    assert "never spend" in stops([never, never], tv=off, tv__B=off, ooh=off, ooh__B=off)
+
+
+@pytest.mark.parametrize("total", ["television", "tv"])     # a channel can have the name of one of its columns
+def test_the_report_reads_a_channels_columns_together_as_the_data_check_does(total):
+    channels = {"tv": total, "tv_test": total}
+    assert stops(channels=channels, tv_test={30: 40_000.0}) == ""       # over its own other weeks (1,190), a third of the channel's
+    off = dict.fromkeys(range(120), 0.0)
+    assert stops(channels=channels, tv_test=off, tv_test__B=off) == ""  # an unused column in a channel that did spend
+    assert "never spends" in stops(channels=channels, tv_test=off, tv_test__B=off, tv=off, tv__B=off)
+    assert (f"The {total} channel's spend adds up to 5,146,330 (5,145,330 of it in tv_test) in geo 'A' on 2023-07-31 (row 32), "
+            "more than all its other weeks there put together.") in stops(channels=channels, tv_test={30: 5_145_330.0})
+
+
+def test_the_report_checks_creative_columns_too():      # 0.12.3 left them out
+    run = {"channels": {"ooh": "ooh"}, "creatives": {"tv": ["television", "A"], "tv_test": ["television", "B"]}}
+    off = dict.fromkeys(range(120), 0.0)
+    assert stops(**run) == stops(**run, tv_test=off, tv_test__B=off) == ""      # one of the two never ran
+    assert "never spends" in stops(**run, tv_test=off, tv_test__B=off, tv=off, tv__B=off)
+    assert "geo 'A' on 2023-07-31 (row 32)" in stops(**run, tv_test={30: 5_145_330.0})
+
+
+@pytest.mark.parametrize("total", ["television", "tv"])
+def test_the_report_stops_on_a_negative_figure_that_the_channels_total_hides(total):
+    two, name = {"tv": total, "tv_test": total}, {"television": "Television", "tv": "TV"}[total]
+    assert f"negative spend in {name} (1: 1 in column tv_test)." in stops(channels=two, tv_test={5: -1.0})      # 1,000 - 1 is above zero
+    assert f"negative spend in {name} (1: 1 in column tv)." in stops(channels=two, tv={5: -1.0})                # 10 - 1 too
+    assert (f"negative spend in {name} (3: 2 in column tv, 2 in column tv_test)."
+            in stops(channels=two, tv={5: -1.0, 9: -1.0}, tv_test={5: -1.0}, tv_test__B={7: -1.0}))             # one row has both
+    creatives = {"tv": [total, "A"], "tv_test": [total, "B"]}
+    assert f"negative spend in {name} (1: 1 in column tv_test)." in stops(channels={"ooh": "ooh"}, creatives=creatives, tv_test__B={5: -1.0})
+    zero = [{"code": "zero_outcome", "outcome": "revenue", "rows": 1}]
+    assert "negative spend" in stops([zero, zero], channels=two, revenue={3: 0.0}, tv_test={5: -1.0})           # no reason gets past it
+    assert "negative spend in OOH (1)." in stops(channels={**two, "ooh": "ooh"}, ooh={5: -1.0})                 # a channel with one column reads as before
+
+
 def test_models_fitted_on_different_data_are_refused(messy, tmp_path):
     clean = C / "weekly.csv"
     with pytest.raises(UserValueError) as e:

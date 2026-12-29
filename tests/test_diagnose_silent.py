@@ -233,12 +233,14 @@ def one_region(spike=1.0):
     return df
 
 
-@pytest.mark.parametrize("spike", [1.0, 10.0])
-def test_one_region_isnt_called_clean(tmp_path, spike):
-    res = run(tmp_path, one_region(spike))
-    c = by_check(res)["anomalies"]
-    assert c["status"] == "warn" and "couldn't run" in c["finding"] and "one region" in c["finding"]
-    assert c["details"]["ran"] is False and res["verdict"] != "ready"
+@pytest.mark.parametrize("spike, status", [(1.0, "pass"), (10.0, "warn")])
+def test_one_region_is_compared_with_its_own_weeks(tmp_path, spike, status):
+    """No other region to compare it with: a tenfold week used to pass, and
+    from 0.12 to 0.12.3 every such file was told nothing had been looked for."""
+    by = by_check(run(tmp_path, one_region(spike)))
+    assert by["anomalies"]["status"] == "not applicable" and by["anomalies"]["details"]["ran"] is False
+    c = by["contents.outcome"]
+    assert c["status"] == status and ("(row 82)" in c["finding"]) == (spike > 1)
 
 
 def test_a_design_is_told_the_anomaly_check_didnt_run(tmp_path):

@@ -1716,7 +1716,8 @@ def health(f: Facts) -> Slide:
                  + ([t("a17.regions")] if any(regions.failed(lo["health"]) for lo in inp.left_out_health.values())
                     else [])
                  + ([t("a17.weeks", models=join(short), n=len(short))] if short else [])
-                 + [data_check.sentence(r, _ename(m), {c: f.low(c) for p in r["problems"] for c in p.get("channels", [])})
+                 + [data_check.sentence(r, _ename(m), {c: f.low(c) for p in r["problems"] for c in p.get("channels", [])},
+                                       inp.region_label)
                     for m in f.models if (r := data_check.recorded(m.results.model_health()))]
                  + f.robyn_note() + f.point_only_note())
 

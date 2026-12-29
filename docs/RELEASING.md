@@ -46,6 +46,21 @@ Back to the [README](../README.md) or the [CHANGELOG](../CHANGELOG.md).
 
   Note which strict xfails each run shows. The CHANGELOG's known issues
   say what each one is waiting for.
+- [ ] **0.12.4 only: repeat two real fits on business F** on the release
+  commit, since the wizard's upload screen changes the reader again after
+  the fits of 2026-12-28. The figures must match those fits. If any
+  differs, find out why before tagging.
+  - Meridian 2.2.2: `examples/meridian_business_f/fit_meridian_f.py
+    --label ta95 --target-accept 0.95 --tune 2000 --seasonal-controls 2`.
+    ROI 2.8077 (TV), 1.7982 (online video), 5.3114 (search) and 1.5375
+    (social); holdout R² 0.982 national and 0.994 by region; R-hat 1.013,
+    0 divergences.
+  - Robyn 3.12.1: `rapid-mmm-fit-robyn --config
+    data/business_f/configs/robyn_f.json`. ROI 1.0018, 1.0513, 1.0604 and
+    1.0553, in the same order; holdout R² 0.784 on the last 7 weeks.
+  - Both on two damaged copies, one with a negative week of spend and one
+    with day/month/year dates: each stops before sampling, with the
+    reader's message.
 - [ ] Nothing changed seeds, pass criteria or synthetic data to make a test
   pass without saying so.
 - [ ] **Any change to statistical code** (estimators, intervals, nulls,

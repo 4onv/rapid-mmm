@@ -37,12 +37,12 @@ def test_a_national_file_is_checked(tmp_path):
     (tmp_path / "readiness.json").write_text(json.dumps(CLEAN_READINESS), encoding="utf-8")
     res = dg.diagnose(config)
     by = by_check(res)
-    assert res["verdict"] == "ready with caution"
+    assert res["verdict"] == "ready"
     assert res["data"]["geos"] == 1 and res["data"]["weeks"] == 156
     for name in ("structure.cadence", "structure.duplicates", "structure.gaps", "structure.values",
                  "identifiability.spend_levels", "readiness.questionnaire"):
         assert by[name]["status"] == "pass", by[name]
-    assert by["anomalies"]["status"] == "warn" and "the data are national" in by["anomalies"]["finding"]
+    assert by["anomalies"]["status"] == "not applicable" and by["contents.outcome"]["status"] == "pass"
     assert (tmp_path / "weekly.csv").read_bytes() == before
 
 

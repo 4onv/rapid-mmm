@@ -393,7 +393,8 @@ check then says took more care.
   comparing regions; one series is compared with the calendar.
 - **Anomalous weeks aren't looked for.** The rule compares regions in the
   same week, so the check warns that it couldn't run, as it did for a file
-  with one region.
+  with one region. *(Until 0.12.4, which compares each week with
+  [the ones around it](#a-figure-can-be-readable-and-wrong).)*
 - **A pair of channels** is flagged from r 0.5 on one series: the lower of
   the two existing limits (0.5 within regions, 0.6 nationally) decides.
 - A file whose region column holds one region is the same case, and now gets
@@ -433,3 +434,61 @@ Meridian read `$5,564.17` as text and passed it on.
 
 Tests: `tests/test_damaged_files.py`, `tests/test_data_file.py`,
 `tests/test_data_check.py`.
+
+## A figure can be readable and wrong
+
+*2026-12-28, v0.12.4.* `5,144.33` typed as `5145330` is a plain number, so
+every reader took it. It made one week 94% of the social spend in its region.
+
+- **Compare a series with itself.** What is large for one channel is normal for
+  another, so each week is compared with the other weeks of its own column and
+  region. The week in question is left out of the comparison, or it hides
+  itself.
+- **Write the rules down before running them,** with their thresholds, then run
+  them on every clean sample, including the ones nobody named. The samples I
+  had listed raised no block. Sample B, which I hadn't listed, did: the rule
+  looked at each creative, and one with 0.15% of its channel's spend stopped the
+  fit. It now looks at the whole channel, which is what the message talks about.
+- **A made-up clean panel is a sample too.** The test panel built to come out
+  "ready" has channels that go off air in 4-week blocks, and the zero-run rule
+  named them. A pause is now compared with the channel's own other pauses.
+- **When a rule changes after its results, measure it on data it hasn't seen.**
+  `scripts/zero_run_chance.py` draws new channels and puts both versions side by
+  side, with the misses beside the false alarms. The new version named far fewer
+  flighted channels, and can't see two lost stretches of similar length
+  ([the figures](../DECISIONS.md#two-of-the-wider-checks-changed-after-results-2026-12-28)).
+- **Check a typo at each level the data can have.** The same 5,145,330 is 94% of
+  its region's social spend and 39% of the national figure, so by region it
+  stops the fit and on the national file it only warns.
+- **A promise needs a test through to where it is kept.** `--skip-check` said
+  the reason would be shown in the report. The report stopped on the same
+  problem before it got there. The test had written the record into finished
+  exports and left the weekly file clean.
+- **A warning printed by a fit is lost when nobody is watching.** A scheduled
+  refresh keeps what a fit prints in `log.txt`, which nobody opens when all went
+  well. It now copies the data warning to `summary.txt`. The warning is also
+  kept with the finished fit, since a refresh that stops halfway is picked up by
+  the next one, which reuses the fit and prints nothing.
+  A reason given for a short history also gets a later typing mistake past the
+  check, so the fit's note about the reason is copied too.
+- **An export's record of its data has no figures** (since 2026-12-23), and a
+  finding can carry one. The spike's finding is kept a second time without the
+  figure, for the record and for `grades.json`.
+- **"The same problem" means the same channel and region, too.** The report
+  compared only the kind of problem, so models fitted past one channel's week
+  also got a second channel's week past it. An empty value was hidden in the
+  same way, because it shares a finding with a zero outcome.
+- **A total can take the place of a column it is made of.** With `social` and
+  `social_test` both in a channel called `social`, the total was written over
+  the column, and adding the columns up again counted `social_test` twice. From
+  0.10.0 to 0.12.3 the same overwriting could give a channel the spend of one
+  that had its column's name, and the grades read it: on business F with one
+  column renamed that way, TV and online video fell from B to C. The data check
+  and the report now add up channels in one function, which keeps the figures
+  it writes over.
+- **Check a rule against its text, written twice.** `tests/content_rules.py` is
+  the rules again in plain Python, from the text in DECISIONS, and random series
+  go through both.
+
+Tests: `tests/test_diagnose_contents.py`, `tests/test_damaged_files.py`,
+`tests/test_report_data_checks.py`, `tests/test_grading_blocked_data.py`.

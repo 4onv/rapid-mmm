@@ -71,6 +71,26 @@ def test_a_blocking_data_finding_caps_every_grade_at_d_and_says_why(messy, tmp_p
     assert "The data check blocks" in text and blocked[0]["finding"] in text
 
 
+def test_a_week_that_dwarfs_the_others_is_named_without_its_figure(tmp_path, monkeypatch):
+    """grades.json is shared, and an export keeps no week's spend or outcome."""
+    import pandas as pd
+
+    monkeypatch.setattr(grading, "check_diagnosis_data", lambda weekly, loaded: [])
+    df = pd.read_csv(C / "weekly.csv")
+    df.loc[[3, 400], "tv_spend"] = 9_876_543.0
+    df.to_csv(tmp_path / "weekly.csv", index=False, lineterminator="\n")
+    res = grading.grade_dataset(diagnosis_config(tmp_path, tmp_path / "weekly.csv"), models())
+    (b,) = res["data_blocked"]
+    assert b["check"] == "structure.spend_spike" and b["finding"].count("The tv_spend column has a week in geo") == 1
+    text = json.dumps(res, default=str)
+    assert "9,876,543" not in text and "9876543" not in text
+    from rapid_mmm.report import answers
+    for ch, h in res["headline"].items():
+        assert h["roi_grade"] == "D"
+        (reason,) = {r for r in h["set_by"].values() for r in r if r.startswith(grades.DATA_BLOCKED)}
+        assert [piece.found for piece, _ in answers.parse_matched("data", reason)] == ["data_failed"]
+
+
 def test_the_cap_reaches_the_grade_whatever_the_components_say():
     g = grades.grade_channel({k: "A" for k in ("convergence", "identifiability", "agreement",
                                                "experiment", "kb")},

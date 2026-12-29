@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from .. import data_file, i18n, regions
+from .. import data_check, data_file, i18n, regions
 from ..errors import UserFacingError, UserFileNotFoundError, UserValueError, require_extra
 from ..evidence import UNBEATEN, Benchmark, folder_kind, media_adds, unbeaten
 from ..i18n import DEFAULT, PSEUDO, resolve, t
@@ -508,7 +508,8 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
         weekly = regions.read_frame(io.StringIO(text), geo_column, name=run["weekly_data"], parse_dates=[date_column])
     check_same_data(run, root, models)
     if weekly is not None and config:
-        check_weekly_data(run["weekly_data"], weekly, config, run.get("date_column", "date"))
+        check_weekly_data(run["weekly_data"], weekly, config, run.get("date_column", "date"),
+                          [data_check.recorded(h) for h in all_health.values()])
     if weekly is not None:
         check_shares(run["weekly_data"], run, weekly)
     in_weekly = set(weekly[geo_column]) if weekly is not None and geo_column in weekly.columns else set()
@@ -616,12 +617,15 @@ def column_names(config: dict, date_column: str = "date") -> dict:
     return cfg
 
 
-def check_weekly_data(name: str, weekly, config: dict, date_column: str = "date") -> None:
+def check_weekly_data(name: str, weekly, config: dict, date_column: str = "date", skipped=()) -> None:
     """v0.12: diagnose_data's structure checks on the weekly data the report
     reads. A blocking finding (repeated or missing weeks, under a year of
     history, bad values, a channel that never spends) stops the report:
     every figure taken from the weekly data would be off without a word.
-    Numbers written as text stop it the way the data check does."""
+    Numbers written as text stop it the way the data check does.
+    ``skipped``: each model's ``--skip-check`` record. A finding that every
+    model was fitted past doesn't stop the report, whose health slide says so
+    with the reason given."""
     from .. import number_columns
     from ..diagnose import checks as ck
 
@@ -635,13 +639,14 @@ def check_weekly_data(name: str, weekly, config: dict, date_column: str = "date"
                   "which the run's config names."),
             why="the report checks the weekly data before using it, and can't without its date and outcome.",
             next_step="name the config the models were fitted with, and the data file it describes, in the run file.")
-    channels = [c for c in (cfg.get("channel_columns") or []) if c in weekly.columns]
-    number_columns.check_frame(shown, weekly, [outcome, *channels])
+    groups = {ch: there for ch, cols in ck.spend_columns(cfg).items() if (there := [c for c in cols if c in weekly.columns])}
+    number_columns.check_frame(shown, weekly, [outcome, *dict.fromkeys(c for cols in groups.values() for c in cols)])
     geo = cfg.get("geo_column") if cfg.get("geo_column") in weekly.columns else None
-    df = weekly if geo else weekly.assign(_national="national")   # national data: one row a week
-    p = ck.Panel(df=df, date=date, geo=geo or "_national", outcome=outcome, channels=channels,
+    df = weekly.assign(**({} if geo else {"_national": "national"}))    # a copy; national data: one row a week
+    own = ck.add_up(df, groups)
+    p = ck.Panel(df=df, date=date, geo=geo or "_national", outcome=outcome, channels=list(groups), members=groups, own=own,
                  controls=[c for c in (cfg.get("control_columns") or []) if c in weekly.columns])
-    blocks = [c for c in ck.structure(p) if c["status"] == "block"]
+    blocks = [c for c in ck.structure(p) if c["status"] == "block" and not data_check.went_past(c, list(skipped))]
     if blocks:
         raise UserValueError(
             what=f"the weekly data ({shown}) fails the data check: " + " ".join(c["finding"] for c in blocks),
