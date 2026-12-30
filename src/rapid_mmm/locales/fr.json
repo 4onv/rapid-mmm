@@ -23,12 +23,14 @@
   "na": "n/d"
  },
  "notes": [
+  "Check this first. Out of home is \"Affichage\" (channel.out_of_home), which can also mean display ads, and business E shows it beside \"Display\". Suggested: \"Affichage extérieur\". It fits on every slide of business E's report. In the A7b table it prints at 12 px instead of 15, the size \"Recherche payante\" and \"Vidéo en streaming\" have there now.",
   "Channel names are written with a capital and without an article (\"TV rapporte…\", \"Recherche payante : …\"), so a sentence never has to agree with a name it can't know.",
   "Evidence grade: \"niveau de preuve\"; the four words are Solide, Probable, Incertain and Non fiable.",
   "Profit breakeven: \"seuil de rentabilité\". Revenue: \"chiffre d'affaires\", \"CA\" where space is tight.",
   "The next dollar: \"1 $ de plus\". Return per dollar: \"pour 1 $\".",
   "90% range: \"intervalle à 90 %\". Go-dark test: \"test d'arrêt\". Flights: \"vagues\". Prior: \"hypothèses de départ\" on slides, \"a priori\" on the dashboard.",
-  "Numbers use a comma, a narrow space between thousands, and k, M and Md; the currency follows the amount."
+  "Numbers use a comma, a narrow space between thousands, and k, M and Md; the currency follows the amount.",
+  "A model's name after a noun doesn't agree: \"sur ses propres courbes Bayésien hiérarchique\" (scen.note_table). The regional pages say \"sur les courbes de {model}\", which works for every name."
  ],
  "messages": {
   "fmt.about": {"text": "environ {amount}", "status": "machine draft, needs native review", "source": "e448a4a8"},
@@ -860,6 +862,7 @@
   "scen.flag_d_no_test": {"text": "D : preuves d'abord", "status": "machine draft, needs native review", "source": "0db59c5e"},
   "scen.flag_ungraded_no_test": {"text": "sans niveau : preuves d'abord", "status": "machine draft, needs native review", "source": "5bb3a5ae"},
   "scen.flag_beyond": {"text": "au-delà des dépenses observées", "status": "machine draft, needs native review", "source": "4070ae4e"},
+  "scen.flag_pace": {"text": "{grade} : {limit} max. par trimestre", "status": "machine draft, needs native review", "source": "972fa6a4"},
   "scen.budget": {"text": "Budget média {yearly, select, true {/ an} other {/ période}}", "status": "machine draft, needs native review", "source": "02baa45e"},
   "scen.revenue": {"text": "Variation du CA {yearly, select, true {/ an} other {/ période}}", "status": "machine draft, needs native review", "source": "50dcc908"},
   "scen.profit": {"text": "Var. du profit {margin}", "status": "machine draft, needs native review", "source": "d5435e57"},
@@ -886,7 +889,8 @@
   "scen.count_d": {"text": "{n, spell} {n, plural, one {canal} other {canaux}} {graded}", "status": "machine draft, needs native review", "source": "adaf424e"},
   "scen.count_ungraded": {"text": "{n, spell} sans niveau de preuve", "status": "machine draft, needs native review", "source": "9381d02f"},
   "scen.none": {"text": "Aucun scénario n'est possible avec les contraintes fixées par l'entreprise ; chacun indique le conflit.", "status": "machine draft, needs native review", "source": "9c7e8ecd"},
-  "scen.note": {"text": "{yearly, select, true {Par an.} other {Sur la période (un export n'indique pas sa durée).}} {n, plural, =1 {Les plans sont vérifiés par rapport à l'intervalle à 90 % du modèle{robyn, select, true { (pour Robyn, l'intervalle montre l'écart entre ses modèles candidats, et non l'incertitude statistique)} other {}}.} other {Les plans reposent sur la courbe moyenne de {n, spell} modèles et sont vérifiés par rapport à l'intervalle à 90 % de chacun{robyn, select, true { (pour Robyn, l'intervalle montre l'écart entre ses modèles candidats, et non l'incertitude statistique)} other {}}. {graded, select, true {Les mouvements de niveau D sont signalés : {no_test, select, true {preuves d'abord} other {tester d'abord}}.} other {Les canaux n'ont pas de niveau de preuve : chaque mouvement est donc signalé, tester d'abord.}}}}", "status": "machine draft, needs native review", "source": "fc9a23f8"},
+  "scen.note": {"text": "{yearly, select, true {Par an.} other {Sur la période (un export n'indique pas sa durée).}} {n, plural, =1 {Les plans sont vérifiés par rapport à l'intervalle à 90 % du modèle{robyn, select, true { (pour Robyn, l'intervalle montre l'écart entre ses modèles candidats, et non l'incertitude statistique)} other {}}.} other {Les plans reposent sur la courbe moyenne de {n, spell} modèles et sont vérifiés par rapport à l'intervalle à 90 % de chacun{robyn, select, true { (pour Robyn, l'intervalle montre l'écart entre ses modèles candidats, et non l'incertitude statistique)} other {}}.{graded, select, true {{shows_d, select, true { Les mouvements de niveau D sont signalés : {no_test, select, true {preuves d'abord} other {tester d'abord}}.} other {}}} other { Les canaux n'ont pas de niveau de preuve : chaque mouvement est donc signalé, tester d'abord.}}}}", "status": "machine draft, needs native review", "source": "11637d07"},
+  "scen.note_pace": {"text": "Une limite trimestrielle signale un mouvement trop grand pour un trimestre. Les montants {yearly, select, true {annuels } other {}}s'appliquent une fois tous les mouvements terminés, ce qui peut prendre plusieurs années.", "status": "machine draft, needs native review", "source": "63bc4fd4"},
   "scen.note_table": {"text": "Régions : chacune est optimisée sur ses propres courbes {model}.", "status": "machine draft, needs native review", "source": "33126edf"},
   "scen.more_pages": {"text": "{some, select, true {{n, plural, one {L'autre région est} other {Les {n, spell} autres régions sont}}} other {{all, cap} {n, plural, one {est} other {sont}}}} en annexe, sur {n, plural, one {sa propre page} other {leur propre page}} ou dans la synthèse régionale.", "status": "machine draft, needs native review", "source": "824c0694"},
   "scen.more_hidden": {"text": "{n, plural, one {Une autre région n'est pas affichée} other {{n, spell, cap} autres régions ne sont pas affichées}} : les pages régionales demandent les données hebdomadaires, qui n'ont pas été fournies à ce rapport.", "status": "machine draft, needs native review", "source": "d44717fb"},
