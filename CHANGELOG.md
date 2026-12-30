@@ -16,6 +16,10 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
+- **`init` and the data check now warn about French competitor spend**
+  ([issue 162](https://github.com/dataloton/rapid-mmm/issues/162)).
+  They warn when you set `Dépenses concurrent TV` as your own media.
+  A name such as `concurrent_users` still gets no warning.
 - **The client report now counts all of a channel's spend columns**
   ([issue 142](https://github.com/dataloton/rapid-mmm/issues/142)). For models
   fitted per creative, the media investment, business context, spend
