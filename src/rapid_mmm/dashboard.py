@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from functools import partial
 
 from . import __version__, data_check, i18n, regions
-from .compare import agreement_clause, basis_text, compare_models, data_files, named_verdict
+from .compare import agreement_clause, basis_text, compare_models, data_files, lacking, named_verdict
 from .errors import InternalError, UserValueError, user_message
 from .evidence import MTA_LESS, MTA_MORE, media_adds, mta_crosscheck
 from .grades import REASON_WORDS, action_text, also_limited_by, one_engine_note
@@ -592,9 +592,34 @@ def calibration_payload(r: MMMResults, exp_channel: dict, labels: dict,
             "registry": "searched" if searched else "off" if ce else None}
 
 
-def grades_payload(grades: dict | None, channels: list[str], labels: dict | None = None) -> dict:
+def lacks_text(shown: dict[str, MMMResults], models: dict[str, MMMResults], labels: dict) -> dict[str, str]:
+    """{model: which channels it doesn't have, and what the other models
+    spend on them}, for each model of ``shown`` that lacks a channel one of
+    ``models`` has: its totals leave out what those channels cost and brought
+    in (0.12.4). ``shown``: one region's results on a region's page. The
+    spend is left out when no model shown has the channel."""
+    out, lacks = {}, lacking(models)
+    others = len(models) - 1
+    # "The other models'" only when each of them has every channel.
+    key, n = (("dash.lacks", lambda gone: others) if len(lacks) == 1 else ("dash.lacks_some", len))
+    for m, gone in lacks.items():
+        if m not in shown:
+            continue
+        names = _join(labels["channels"].get(c, c) for c in gone)
+        spends = [[(r.channels[c].spend, r.currency) for r in shown.values() if c in r.channels] for c in gone]
+        model = labels["models"].get(m, m)
+        out[m] = (t(key, model=model, names=names, n=n(gone),
+                    spend=money(sum(max(s)[0] for s in spends), spends[0][0][1]))
+                  if all(spends) else t("missing.lacks", models=model, m=1, names=names))
+    return out
+
+
+def grades_payload(grades: dict | None, channels: list[str], labels: dict | None = None,
+                   lacks: dict[str, list[str]] | None = None) -> dict:
     """Fix 6: the channel's grades (the run's ``grades.json`` headline) and
-    what would raise them; "not graded" for every channel without one.
+    what would raise them; "not graded" for every channel without one, and,
+    as in the report, for one a model on the page doesn't have (``lacks``,
+    ``compare.lacking``), with a sentence that says so (0.12.4).
     0.12.1: each graded channel's four answers for the evidence view, in
     grades.json's words with the page's labels; the buying line and the
     next steps are the report's own (``report.answers.answer_block``), so
@@ -605,6 +630,14 @@ def grades_payload(grades: dict | None, channels: list[str], labels: dict | None
     from .report.answers import STANDING_LINE
     head = (grades or {}).get("headline") or {}
     labels = labels or {"models": {}, "channels": {}}
+    without: dict[tuple, list[str]] = {}
+    for c in channels:
+        if who := tuple(m for m, gone in (lacks or {}).items() if c in gone):
+            without.setdefault(who, []).append(c)
+    left_out = {c for cs in without.values() for c in cs} & set(head)
+    if left_out:
+        head = {c: h for c, h in head.items() if c not in left_out}
+        grades = {**grades, "headline": head}
     engine = {}
     if head:
         from .report.appendix import grade_model_labels
@@ -636,8 +669,13 @@ def grades_payload(grades: dict | None, channels: list[str], labels: dict | None
                       "roi_text": none, "curve_text": none, "raise_text": None,
                       "set_by_text": None, "also_text": None, "questions": None}
     alone = one_engine_note(grades, lambda c: labels["channels"].get(c, c)) if head else None     # 0.12.2: "One model: agreement not checked"
+    # Only channels the grades file grades: without grades nothing is graded,
+    # and the page already says so.
+    names = {who: [labels["channels"].get(c, c) for c in cs if c in left_out] for who, cs in without.items()}
+    said = seq(*(t("missing.not_graded", names=_join(cs), n=len(cs), m=len(who),
+                   models=_join(labels["models"].get(m, m) for m in who)) for who, cs in names.items() if cs))
     return {"graded": bool(head), "channels": out, "standing": STANDING_LINE,
-            **({"one_engine": alone} if alone else {})}
+            **({"one_engine": alone} if alone else {}), **({"left_out": said} if said else {})}
 
 
 def raise_text(r: dict, labels: dict) -> str:
@@ -791,7 +829,9 @@ def _build_payload(ms: ModelSet, model_labels: dict, inputs: "Run | None", sourc
         payload["compare_summary"] = say(comparison["summary"], payload["labels"])
         payload["compare_warnings"] = [say(w, payload["labels"]) for w in comparison["warnings"]]
     payload["takeaways"] = takeaways(ms, payload)
-    payload["limit_notes"] = limit_notes(per_model, payload["labels"])
+    # The Channels tab calls these not graded, so the limits say whose grade they use.
+    ungraded = {c for gone in lacking(ms.models).values() for c in gone} if inputs and inputs.grades else set()
+    payload["limit_notes"] = limit_notes(per_model, payload["labels"], ungraded)
     exps = list(inputs.experiments) if inputs else []
     exp_channel = {x["id"]: x.get("channel") for x in exps}
     why = {}
@@ -801,7 +841,10 @@ def _build_payload(ms: ModelSet, model_labels: dict, inputs: "Run | None", sourc
                for e in register_entries(exps, inputs.readout_checks, inputs.grades)}
     payload["calibration"] = {m: calibration_payload(r, exp_channel, payload["labels"], why)
                               for m, r in ms.models.items()}
-    payload["grades"] = grades_payload(inputs.grades if inputs else None, channels, payload["labels"])
+    payload["grades"] = grades_payload(inputs.grades if inputs else None, channels, payload["labels"],
+                                       lacking(ms.models))
+    if lacks := lacks_text(ms.models, ms.models, payload["labels"]):
+        payload["lacks"] = lacks
     payload["register"] = register_payload(inputs, ms, payload["labels"]) if exps else None
     geos = sorted({g for r in ms.models.values() for g in r.geos})
     if len(geos) > 1:        # one region is the whole page: nothing to pick (0.12.3)
@@ -827,14 +870,25 @@ def geo_payload(ms: ModelSet, geo: str, labels: dict, channel_limits: dict | Non
                          for m, r in sub.models.items()}}
     add_health_text(out["per_model"], labels, inputs)
     out["takeaways"] = takeaways(sub, out)
-    out["limit_notes"] = limit_notes(out["per_model"], labels)
+    ungraded = {c for gone in lacking(ms.models).values() for c in gone} if inputs and inputs.grades else set()
+    out["limit_notes"] = limit_notes(out["per_model"], labels, ungraded)
+    if lacks := lacks_text(sub.models, ms.models, labels):
+        out["lacks"] = lacks
     return out
 
 
-def limit_notes(per_model: dict, labels: dict) -> dict:
+def limit_notes(per_model: dict, labels: dict, ungraded: set[str] = frozenset()) -> dict:
     """Each plan's limit note with the page's channel names, by model,
-    limit tab and objective; the plans stay as the tools give them."""
-    return {m: {lim: {obj: say(plan["optimizer"]["limit_note"], labels)
+    limit tab and objective; the plans stay as the tools give them.
+    ``ungraded``: the channels the page calls not graded because a model
+    lacks them. The tools still limit them by the grade on file, so the
+    note says where that grade comes from (0.12.4)."""
+    def note(plan):
+        said = say(plan["optimizer"]["limit_note"], labels)
+        by = (plan["optimizer"].get("max_change") or {}).get("by_channel") or {}
+        names = [labels["channels"].get(c, c) for c in by if c in ungraded and by[c]["grade"]]
+        return seq(said, t("dash.limit_missing", names=_join(names), n=len(names))) if names else said
+    return {m: {lim: {obj: note(plan)
                       for obj, plan in by_obj.items() if (plan.get("optimizer") or {}).get("limit_note")}
                 for lim, by_obj in pm["optimizer"].items()}
             for m, pm in per_model.items()}

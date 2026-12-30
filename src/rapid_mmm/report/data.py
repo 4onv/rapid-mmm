@@ -365,16 +365,31 @@ class Inputs:
         first = next(iter(self.models.values()))
         return sorted(common, key=lambda c: -first.channels[c].spend)
 
-    def missing_channels(self) -> dict[str, list[str]]:
-        """Channels excluded by the common-model comparison, and which models lack them.
+    def spend(self, channel: str) -> float:
+        """The channel's spend, from the first model that has it."""
+        return next(m.channels[channel].spend for m in self.models.values() if channel in m.channels)
 
-        Keep the union separate from ``channels()``: the latter deliberately
-        takes the intersection for like-for-like comparisons. An omitted
-        channel still incurred spend, so report totals must disclose the scope.
-        """
-        present = set().union(*(set(m.channels) for m in self.models.values()))
-        return {channel: missing for channel in sorted(present)
+    def every_channel(self) -> list[str]:
+        """Channels any healthy model has, by spend (largest first). The
+        business spent on all of them, so they are all in the spend totals."""
+        return sorted({c for m in self.models.values() for c in m.channels}, key=lambda c: (-self.spend(c), c))
+
+    def missing_channels(self) -> dict[str, list[str]]:
+        """Channels excluded by the common-model comparison, and which models
+        lack them, by spend (largest first).
+
+        Kept apart from ``channels()``, which deliberately takes the
+        intersection for like-for-like comparisons. An omitted channel still
+        incurred spend, so ``every_channel()`` counts it in the totals."""
+        return {channel: missing for channel in self.every_channel()
                 if (missing := [key for key, model in self.models.items() if channel not in model.channels])}
+
+    def whole(self) -> list[ModelStats]:
+        """The healthy models with every channel. Only these can give a total
+        (revenue from media, profit) or a budget scenario: the others leave
+        out what a channel brought in, or credit it to something else."""
+        every = set(self.every_channel())
+        return [m for m in self.models.values() if every <= set(m.channels)]
 
     def grade(self, channel: str) -> str | None:
         if not self.grades:
@@ -464,6 +479,7 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
     run = {**rj(run_path), **(overrides or {})}
     models, left_out = {}, {}
     left_health, all_health = {}, {}   # health only: a left-out model's numbers are never kept
+    left_channels = {}                 # its channels' names, since the business spent on them
     period, one_region = None, set()
     entries = run["models"]
     benchmarks, adds = run_benchmarks(run, root), {}
@@ -486,6 +502,7 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
             # and named on the health slide.
             left_out[key] = status
             left_health[key] = {"engine": spec["engine"], "status": status, "health": its_health}
+            left_channels[key] = list(r.channels)
             continue
         adds[key] = [media_adds(key, r, b) for b in benchmarks.values()]
         if status == "PASS" and unbeaten(adds[key]):       # as the tools and the dashboard lower it
@@ -518,9 +535,12 @@ def load(run_path: str | Path, overrides: dict | None = None) -> Inputs:
         text = data_file.clean(run["weekly_data"], rt(root / run["weekly_data"]), date_column)
         weekly = regions.read_frame(io.StringIO(text), geo_column, name=run["weekly_data"], parse_dates=[date_column])
     check_same_data(run, root, models)
+    check_channels(models, left_channels, left_out)
     if weekly is not None and config:
         check_weekly_data(run["weekly_data"], weekly, config, run.get("date_column", "date"),
                           [data_check.recorded(h) for h in all_health.values()])
+        check_spend_columns(weekly.columns, config, list(dict.fromkeys(c for m in models.values() for c in m.channels)),
+                            run.get("date_column", "date"))
     if weekly is not None:
         check_shares(run["weekly_data"], run, weekly)
     in_weekly = set(weekly[geo_column]) if weekly is not None and geo_column in weekly.columns else set()
@@ -641,6 +661,65 @@ def channel_spend(weekly, config: dict):
     groups = spend_columns(column_names(config))
     return pd.DataFrame({c: weekly[cols].sum(axis=1, skipna=False)
                          for c, cols in groups.items()}, index=weekly.index)
+
+
+def check_spend_columns(columns, config: dict, channels, date_column: str = "date") -> None:
+    """Stops when the config names no spend column for one of ``channels``,
+    or a column (a creative's too) that the weekly data doesn't have:
+    ``channel_spend`` needs them all."""
+    from ..diagnose import checks as ck
+
+    groups = ck.spend_columns(column_names(config, date_column))
+    unnamed = [ch for ch in channels if ch not in groups]
+    absent = [f"{ch} ({c!r})" for ch, cols in groups.items() for c in cols if c not in columns]
+    if unnamed or absent:
+        raise UserValueError(
+            what=" ".join(([f"the run file's config names no spend column for {', '.join(unnamed)}."] if unnamed else [])
+                          + ([f"the weekly data doesn't have these spend columns: {', '.join(absent)}."] if absent else [])),
+            why="the report counts the spend of every channel any of its models has, by week and by year.",
+            next_step=("name the config of a model fitted on every channel as config in the run file, "
+                       "with the weekly data it was fitted on."))
+
+
+def check_channels(models: dict[str, ModelStats], left_channels: dict[str, list[str]] | None = None,
+                   left_out: dict[str, str] | None = None) -> None:
+    """Stops when no healthy model has every channel: then nothing can give
+    the report's totals. Often one channel has two names. ``left_channels``:
+    the channels of each model left out for its health (``left_out``: its
+    status). The business spent on those too, so one that only such a model
+    has stops the report rather than vanish from it. Also stops when no
+    channel is in every model: then there is nothing to compare."""
+    if not models:
+        return
+    healthy = {c for m in models.values() for c in m.channels}
+    only_there = {k: sorted(set(cs) - healthy) for k, cs in (left_channels or {}).items() if set(cs) - healthy}
+    every = healthy.union(*only_there.values())
+    lack = {k: sorted(every - set(m.channels)) for k, m in models.items()}
+    if all(lack.values()):
+        steps = []
+        if not any(healthy == set(m.channels) for m in models.values()):
+            steps.append("if two of these names are the same channel, give it one name in every fit config "
+                         "and fit again. Otherwise fit one model with every channel.")
+        if only_there:
+            one = len(only_there) == 1
+            gone = ", ".join(sorted({c for cs in only_there.values() for c in cs}))
+            steps.append(f"{'Fix' if steps else 'fix'} {'that model' if one else 'those models'} and fit "
+                         f"{'it' if one else 'them'} again, or add {gone} to a model that passes.")
+        raise UserValueError(
+            what=("no model in this run includes every channel: "
+                  + "; ".join(f"{k} doesn't have {', '.join(cs)}" for k, cs in lack.items()) + "."
+                  + "".join(f" {k} has {', '.join(cs)}, but the report leaves it out because "
+                            + ("its health can't be judged." if (left_out or {}).get(k) == "UNKNOWN"
+                               else "it failed its health check.") for k, cs in only_there.items())),
+            why=("the report's totals (revenue from media, profit, the budget scenarios) need a model "
+                 "fitted on every channel."),
+            next_step=" ".join(steps))
+    if not set.intersection(*(set(m.channels) for m in models.values())):
+        raise UserValueError(
+            what=("no channel is in every model of this run: "
+                  + "; ".join(f"{k} has {', '.join(sorted(m.channels))}" for k, m in models.items()) + "."),
+            why="the report compares the models channel by channel, so it needs a channel that every model has.",
+            next_step="use the same channel names in every fit config, and fit again.")
 
 
 def check_weekly_data(name: str, weekly, config: dict, date_column: str = "date", skipped=()) -> None:

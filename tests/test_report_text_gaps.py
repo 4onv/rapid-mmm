@@ -86,36 +86,30 @@ def test_missing_inputs_leave_no_stray_text(deck_with_gaps):
     assert not bad, bad[:5]
 
 
-def test_spend_totals_name_channels_missing_from_a_model():
+def test_spend_totals_keep_a_channel_missing_from_a_model():
+    """Business E, with CRM out of its Meridian results: the spend is the
+    business's, so the totals don't move, and the summary names both."""
     inp = load(E_RUN)
-    # Synthetic business E already has a CRM channel in all its models.
     facts = business.Facts(inp)
-    initial_spend = facts.total_spend
+    whole = {"spend": facts.total_spend, "meta": business.cover(facts).data["meta"]}
     (meridian,) = [m for m in inp.models.values() if m.engine == "meridian"]
-    omitted_spend = facts.spend["crm"]
     meridian.results.channels.pop("crm")
     inp.models[meridian.key] = model_stats(meridian.key, meridian.engine, meridian.results, meridian.status)
 
-    # Keep the comparison on shared channels, but explicitly disclose its
-    # restricted spend scope; otherwise the headline silently understates spend.
     facts = business.Facts(inp)
-    assert facts.total_spend == pytest.approx(initial_spend - omitted_spend)
-    assert "common to every model" in business.cover(facts).data["meta"]
     assert inp.missing_channels() == {"crm": [meridian.key]}
-    for slide in (business.executive(facts), business.investment(facts)):
-        scope = " ".join(slide.footnotes)
-        assert inp.label("crm") in scope and meridian.key in scope
-        assert "spend totals exclude" in scope
-        # The default dev environment need not install reportlab; when the
-        # report extra is available, also check the actual rendered text.
+    assert facts.total_spend == whole["spend"] == pytest.approx(75.6e6, rel=1e-3)
+    assert business.cover(facts).data["meta"] == whole["meta"]
+    said = f"CRM ({fmt.pct(facts.share['crm'])} of media spend) isn't ranked or graded: Meridian doesn't include it."
+    for slide in (business.executive(facts), business.top10(facts)):
+        assert said in texts(slide)
+        # The dev install has no reportlab; with it, the words are drawn too.
         if importlib.util.find_spec("reportlab") is not None:
             drawn = " ".join(p["s"] for p in lay_out(slide) if p["t"] == "text")
-            assert "spend totals exclude" in drawn and meridian.key in drawn
+            assert "isn't ranked or graded" in drawn and "Meridian" in drawn
 
 
-def test_channel_scope_is_unchanged_when_models_share_channels():
+def test_no_channel_is_missing_when_the_models_share_them_all():
     inp = load(E_RUN)
     assert inp.missing_channels() == {}
-    facts = business.Facts(inp)
-    assert "common to every model" not in business.cover(facts).data["meta"]
-    assert "spend totals exclude" not in " ".join(business.executive(facts).footnotes)
+    assert "isn't ranked or graded" not in " ".join(texts(business.executive(business.Facts(inp))))

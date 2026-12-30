@@ -22,6 +22,9 @@ have the details. All data in the repo is synthetic.
   correlations, media calendar, channel deep dives and regional cost shares
   now use each channel's total rather than the last column in the config.
   The model's exported returns and whole-period figures are unchanged.
+
+  Thank you to [@9jaDevo](https://github.com/9jaDevo), who wrote this fix
+  ([pull request 150](https://github.com/dataloton/rapid-mmm/pull/150)).
 - **A Robyn model could lose part of a channel's spend and return, and needs
   fitting again** ([issue 136](https://github.com/dataloton/rapid-mmm/issues/136)).
   This affects 0.6.0 to 0.12.3, and only a config that gives several columns
@@ -69,7 +72,46 @@ have the details. All data in the repo is synthetic.
     is graded A or B when one below breakeven is.
   - The map no longer says two channels are "worth testing first because they
     move the most money".
-- **Report spend totals disclose omitted channels** ([issue 141](https://github.com/dataloton/rapid-mmm/issues/141)). When healthy models cover different channels, the cover labels the common channel count, and the executive and investment slides name the channels and models missing them. The displayed spend totals are identified as excluding those channels.
+- **A channel that one model lacks stays in the report**
+  ([issue 141](https://github.com/dataloton/rapid-mmm/issues/141)). When one
+  model was fitted without a channel, versions 0.11.0 to 0.12.3 left it out
+  of the whole report and didn't say so. Its spend was missing from the
+  totals. With CRM missing from one of business E's three models, the report
+  gave 74.3M of media spend for 75.6M. Now:
+  - Spend, shares of spend and channel counts include every channel.
+  - The summary, the top 10 and the budget map name the channel and the model
+    that doesn't include it. The channel isn't ranked or graded beside the
+    others.
+  - Revenue from media, base sales, profit and the budget scenarios come only
+    from the models with every channel. The report says so.
+  - The dashboard shows "not in this model" where it showed 0%, and doesn't
+    compare that model's totals or budget advice with the others'.
+  - A region's page and the return by region map show the channel and don't
+    rank it.
+  - `compare_models` said a channel was "in only one model" when two of three
+    had it. It now names the models that lack it.
+
+  Thank you to [@AKT1017](https://github.com/AKT1017), who started this
+  fix: the first commit names the channels left out of the spend totals
+  and the models that lack them.
+- **An old report may stop or show other totals when you build it again.**
+  - It stops when no model has every channel. That happens when one model has
+    `social` and another splits it into `facebook` and `instagram`: the
+    report can't tell they are the same spend, and never adds them together.
+    Give the channel one name in every fit config and fit again.
+    A model left out for its health counts here: if only that model has a
+    channel, the report stops and names both.
+  - It stops when no channel is in every model, since there is nothing to
+    compare.
+  - It stops when the run file's `config` or weekly data lacks a channel's
+    spend column, a creative's included, and says which one. It used to
+    stop there with only a Python error.
+  - Totals change when a model lacks a channel. The new figures count all the
+    spend.
+- **Grading no longer stops when the uncalibrated Meridian fit lacks the
+  channel that was tested.** It stopped with "Unknown channel". The check
+  that compares the calibrated fit with the uncalibrated one now reads "not
+  assessed" for that channel, which caps its grade at C.
 - **A weekly file with rows missing is no longer fitted** ([issue 120](https://github.com/dataloton/rapid-mmm/issues/120)). With 10
   region-weeks missing from business F, Robyn read 674.2M of revenue where
   the whole file has 681.9M, and PyMC-Marketing fitted the holes as weeks

@@ -43,7 +43,7 @@
     var gp = DATA.geo_payloads[GEO];
     DATA = Object.assign({}, DATA, {
       models: DATA.models.filter(function (m) { return gp.models.indexOf(m.model) >= 0; }),
-      per_model: gp.per_model, takeaways: gp.takeaways, limit_notes: gp.limit_notes,
+      per_model: gp.per_model, takeaways: gp.takeaways, limit_notes: gp.limit_notes, lacks: gp.lacks,
       compare: null, evidence: null });
   }
   // Models failing the shared health standard: in no number or chart, only
@@ -592,10 +592,15 @@
               s.total_incremental_outcome_ci && range(s.total_incremental_outcome_ci, function (v) { return money(v, cur); })),
             kpi(flagged(T("page.col.roi"), holdoutBad(m)), num(s.total_roi),
               s.total_roi_ci && range(s.total_roi_ci, num))),
+          lacksNote(m),
           holdoutBad(m) ? h("p", { class: "note warn", text: S(NATIONAL_PM[m].health.holdout_caveat) || T("page.holdout_leaks") }) : null,
           s.interaction_outcome ? h("p", { class: "note", text: synergyNote(s.interactions, cur) }) : null);
       }))
     ]);
+  }
+  // Beside the totals of a model without a channel the others have (0.12.4).
+  function lacksNote(m) {
+    return DATA.lacks && DATA.lacks[m] ? h("p", { class: "note warn", text: S(DATA.lacks[m]) }) : null;
   }
   function synergyNote(list, cur) {
     return list.map(function (x) {
@@ -651,9 +656,15 @@
       ? h("p", { class: "note warn", text: S(DATA.grades.one_engine) }) : null;
   }
 
+  // A channel one of the models doesn't have carries no grade: which, and why.
+  function leftOutNote() {
+    return DATA.grades && DATA.grades.left_out
+      ? h("p", { class: "note warn", text: S(DATA.grades.left_out) }) : null;
+  }
+
   // What the grades beside the numbers mean, or that there are none.
   function gradeNote() {
-    return [aloneNote(), h("p", { class: "note", text: DATA.grades && DATA.grades.graded
+    return [aloneNote(), leftOutNote(), h("p", { class: "note", text: DATA.grades && DATA.grades.graded
       ? T("page.channels.graded") + L.format.between_sentences + S(DATA.grades.standing)
       : T("page.channels.not_graded") })];
   }
@@ -679,6 +690,14 @@
       h("p", { class: "note", text: T("page.synergy.how") }));
   }
 
+  // A channel another model has and this one doesn't: no bar and no figure,
+  // never 0% (0.12.4). Said above the chart, since nothing can be hovered there.
+  function notInModel(c) { return T("page.contribution.not_in_model", { name: CL(c) }); }
+  function contributionLine(m) {
+    var has = PM[m].contribution.channels.map(function (x) { return x.channel; });
+    return [S(TK.contribution[m])].concat(allChannels.filter(function (c) { return has.indexOf(c) < 0; })
+      .map(function (c) { return notInModel(c) + L.format.stop; })).join(L.format.between_sentences);
+  }
   function contributionCard() {
     var rows = [];
     MODELS.forEach(function (m) {
@@ -694,7 +713,7 @@
           x.incremental_outcome_ci && tot ? range(x.incremental_outcome_ci, function (v) { return pct(v / tot, 1); }) : ""]);
       });
     });
-    var lines = MODELS.map(function (m) { return S(TK.contribution[m]); });
+    var lines = MODELS.map(contributionLine);
     return card(T("page.contribution.card"),
       lines.map(function (text) { return takeaway(text); }),
       chartBox("chart-contrib", T("page.contribution.chart", { lines: lines.join(L.format.between_sentences) }), MODELS.length > 2 ? null : "short"),
@@ -713,7 +732,7 @@
           if (p === "baseline") return 100 * (c.baseline_share || 0);
           if (p === "synergy") return 100 * c.interactions.reduce(function (sum, x) { return sum + (x.share_of_total || 0); }, 0);
           var row = c.channels.filter(function (x) { return x.channel === p; })[0];
-          return row ? 100 * row.share_of_total : 0;
+          return row ? 100 * row.share_of_total : null;
         })
       };
     }).filter(function (d) { return d.data.some(function (v) { return v > 0; }); });
@@ -725,7 +744,9 @@
         scales: { x: { stacked: true, max: 100, ticks: { callback: function (v) { return L.percent(L.marks(String(v))); } } },
                   y: { stacked: true, grid: { display: false } } },
         plugins: { legend: { position: "bottom", labels: { boxWidth: 14 } },
-          tooltip: { callbacks: { label: function (it) { return named(it.dataset.label, L.percent(num(it.raw, 1))); } } } }
+          tooltip: { callbacks: { label: function (it) {
+            return it.raw === null ? T("page.contribution.not_in_model", { name: it.dataset.label })
+              : named(it.dataset.label, L.percent(num(it.raw, 1))); } } } }
       },
       plugins: [segmentLabels]
     };
@@ -786,7 +807,7 @@
     append(panel, [
       h("h2", { text: tabTitle("grades") }),
       h("p", { class: "lede", text: S(G.standing) + L.format.between_sentences + T("page.grades.lede") }),
-      aloneNote()
+      aloneNote(), leftOutNote()
     ].concat(graded().map(function (c) {
       var g = G.channels[c];
       var rows = g.questions.map(function (a) {
@@ -1184,6 +1205,7 @@
     var optRows = c.optimizer.channels.map(function (r) {
       var row = [CL(r.channel), agreeBadge(r.verdict)];
       MODELS.forEach(function (m) {
+        if (!r.directions[m]) { row.push("—"); return; }     // a model without every channel (0.12.4)
         var d = r.directions[m], arrow = d === "increase" ? "▲ " : d === "decrease" ? "▼ " : "■ ";
         var said = word("direction", d);
         row.push(arrow + (r.spend_change_pct && r.spend_change_pct[m] !== undefined ? brackets(said, signedPct(r.spend_change_pct[m])) : said));
@@ -1223,8 +1245,8 @@
               rank.by_roi[m].map(CL).join(" > "));
           }))),
         card(T("page.compare.advice"),
-          takeaway(T(opposed ? "page.compare.opposed" : "page.compare.same_way")),
-          table(heads(["channel", "verdict"]).concat(MODELS.map(ML)), optRows),
+          optRows.length ? takeaway(T(opposed ? "page.compare.opposed" : "page.compare.same_way")) : null,
+          optRows.length ? table(heads(["channel", "verdict"]).concat(MODELS.map(ML)), optRows) : null,
           h("p", { class: "note", text: S(c.optimizer.note) }))),
       fitRows.length ? card(T("page.compare.fit"),
         h("p", { class: "note", text: c.fit.holdout_window && c.fit.holdout_window.dates

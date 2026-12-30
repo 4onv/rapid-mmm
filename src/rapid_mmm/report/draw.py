@@ -477,6 +477,8 @@ def draw_returns(c: Canvas, s: Slide, top: float):
     ly = top + 4
     legend(c, L, ly, d["legend"])
     grade_legend(c, R, ly, d["grade_legend"])
+    if d.get("missing"):    # the channels that aren't in the rows, above them
+        ly = c.para(L, ly + 14, CW, d["missing"], 17, "sb", INK, lh=1.35)
     y0 = ly + 20
     rows = d["rows"]
     avail = 848 - 40 - y0 - 30
@@ -643,8 +645,10 @@ def draw_diverge(c: Canvas, s: Slide, top: float):
     sw_ = CW - lw - 36
     yy = top
     for head, txt in d["side"]:
-        c.text(sx, yy + 19, head, 19, "b", INK)
-        yy = c.para(sx, yy + 29, sw_, txt, 17, "r", SLATE, lh=1.5) + 18
+        if head:
+            c.text(sx, yy + 19, head, 19, "b", INK)
+            yy += 29
+        yy = c.para(sx, yy, sw_, txt, 17, "r", SLATE, lh=1.5) + 18
     for name, colour in d["legend"]:
         c.circle(sx + 7, yy + 9, 7, fill=colour)
         c.text(sx + 21, yy + 14, name, 15, "r", SLATE)
@@ -658,6 +662,8 @@ def draw_curves(c: Canvas, s: Slide, top: float):
     n = len(d["panels"])
     w = (CW - 28 * (n - 1)) / n
     legend(c, L, top + 4, d["legend"])
+    if d.get("missing"):    # the channels without a panel, above the panels
+        top = c.para(L, top + 14, CW, d["missing"], 17, "sb", INK, lh=1.35) - 8
     top += 22
     h = 848 - 30 - top - max(30, foot_height(s) + 12)
     for i, p in enumerate(d["panels"]):

@@ -289,6 +289,8 @@ EXACT: dict[tuple[str, str], Piece] = {
     ("test", "a test is planned, with no result yet"): Piece("planned", "planned", "read_test"),
     ("test", "whether the test moved the estimate wasn't checked"): Piece(
         "effect_unchecked", "effect_unchecked", "compare_before_test"),
+    ("test", grades.PAIR_LACKS_CHANNEL + "so whether the test moved the estimate wasn't checked"): Piece(
+        "effect_unchecked", "effect_no_channel", "refit_with_channel"),
 }
 
 PREFIX: dict[tuple[str, str], Piece] = {
