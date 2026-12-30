@@ -985,3 +985,29 @@ and 74.3M, and nothing in the report said a channel was missing.
   the line above the chart says "TV: not in this model".
 
 Tests: `tests/test_missing_channel.py`, `tests/test_report_text_gaps.py`.
+
+## A limit stated on one page binds the others
+
+*2026-12-29, v0.12.4.* Business E's TV is graded C, and its page says to move
+at most 5% of its spend a quarter. The scenarios slide raised TV by 50% with no
+flag, because only a D had one
+([issue 143](https://github.com/dataloton/rapid-mmm/issues/143)).
+
+- **The flag gives the pace.** The scenarios are yearly plans and the limits
+  are per quarter, so a move past the limit isn't wrong, only slower. Each step
+  is a share of the spend at the time: a 23% rise at 15% a quarter takes two
+  quarters, a 50% cut at 5% takes 14. The note says the yearly figures apply
+  once every move is complete.
+- **Compare what the reader sees.** "+15%" beside "at most 15% a quarter" would
+  look like a mistake, so the limit is judged on the rounded figure.
+- **Explain only what is shown.** The note says "Moves graded D are flagged"
+  only when a D flag is on the slide. Business F has no D and used to say it.
+- **More flags need more room.** Business D's cards grew by two lines and its
+  region table would have run into the note. A fixed four rows was only what
+  fitted at the time. The slide now measures the page it laid out, shows as
+  many regions as fit, and counts the rest in the note.
+- **Colour is a second signal.** Amber for the pace, red for "test first" and
+  "beyond observed spend". The words carry the meaning, and the amber text has
+  a contrast of 5.7 to 1.
+
+Tests: `tests/test_quarterly_limits.py`.
