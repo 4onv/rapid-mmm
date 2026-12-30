@@ -38,7 +38,8 @@ def _signed(v: float) -> str:
 
 
 def _comparable(models: dict[str, MMMResults], budget: dict[str, float]) -> str | None:
-    """Why these models' answers can't be set side by side, or None."""
+    """Why these models' answers can't be set side by side, or None. A model
+    with no currency counts as one in another currency (issue 158)."""
     files = data_files(models)
     if files:
         return "they were fitted on different data (" + "; ".join(

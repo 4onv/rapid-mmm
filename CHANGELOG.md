@@ -225,6 +225,11 @@ have the details. All data in the repo is synthetic.
   `--config` and its fit config. They don't need a new fit. If you gave the fit
   an `--outcome` or a `--model-name`, give the same ones. An export that replaces
   one from the same fit keeps both by itself.
+
+  Two gaps wait for 0.13. `rapid-mmm check` can name a currency that the models
+  won't have ([issue 157](https://github.com/dataloton/rapid-mmm/issues/157)),
+  and a model with no currency is compared as if it had another one
+  ([issue 158](https://github.com/dataloton/rapid-mmm/issues/158)).
 - **Exports, the dashboard and the budget tools no longer take a count, such as
   orders, for money**
   ([issue 152](https://github.com/dataloton/rapid-mmm/issues/152)). From 0.9.0
@@ -281,6 +286,14 @@ have the details. All data in the repo is synthetic.
   money, rename it in the data file, then run `rapid-mmm init` and the fit again.
   No client report is built until then.
   [The rule](docs/engines.md#the-outcome-money-or-a-count).
+
+  Three gaps wait for 0.13. Models of orders and of sign-ups are compared as if
+  they counted the same thing
+  ([issue 178](https://github.com/dataloton/rapid-mmm/issues/178)), a few
+  sentences can round a count's return to 0.00
+  ([issue 179](https://github.com/dataloton/rapid-mmm/issues/179)), and the check
+  on starting assumptions says revenue for a model of orders
+  ([issue 180](https://github.com/dataloton/rapid-mmm/issues/180)).
 - **A scheduled refresh builds no client report for a count**
   ([issue 153](https://github.com/dataloton/rapid-mmm/issues/153)). The report is
   written for money, and called orders revenue. The refresh now skips it, still
@@ -307,13 +320,15 @@ have the details. All data in the repo is synthetic.
   was missing from every region, the data check also said "Every geo has every
   week". On national data it counted the gap twice. The weeks missing from
   every region are now one finding, and the weeks that only some regions lack
-  are another.
+  are another. By region, a week with a wrong date still gives two
+  ([issue 159](https://github.com/dataloton/rapid-mmm/issues/159)).
 - **`rapid-mmm check` stops on a region the file doesn't have**
   ([issue 116](https://github.com/dataloton/rapid-mmm/issues/116)). A misspelled
   region in `exclude_geo_weeks`, `event_geo_weeks` or a test showed up only when
   the fit refused it. The check now says "not ready" and names it. The grades
   don't change, since nothing is wrong with the data.
-- **A Robyn fit stops before R starts on a column name Robyn can't use,** such
+- **A Robyn fit stops before R starts on a column name Robyn can't use**
+  ([issue 155](https://github.com/dataloton/rapid-mmm/issues/155)), such
   as `Dépenses TV` or `Chiffre d'affaires`. It takes only letters (accents are
   fine), digits, dots and underscores, with a letter first. A space used to end
   in an R error. An apostrophe or a hyphen ended in one that blamed the dates,
@@ -344,13 +359,15 @@ have the details. All data in the repo is synthetic.
 
 - **The data check runs before every fit,** in every engine and in the ARIMA
   benchmark, and a problem it blocks on stops the fit. It took about 1.4
-  seconds on business F. To fit anyway on a short history, on weeks with an
-  outcome of zero, on one very large week of spend, or (PyMC-Marketing only)
-  with a channel that has no spend, add `--skip-check "<reason>"`. The reason
-  is saved with the model and shown, as you typed it, on the report's model
-  health slide and the dashboard, and the model is at best "Usable with
-  caution". Nothing gets past a file the engines can't read right, such as one
-  with negative spend.
+  seconds on business F. The full check, `rapid-mmm check`, can take minutes
+  with more than 12 channels
+  ([issue 156](https://github.com/dataloton/rapid-mmm/issues/156)). To fit
+  anyway on a short history, on weeks with an outcome of zero, on one very large
+  week of spend, or (PyMC-Marketing only) with a channel that has no spend, add
+  `--skip-check "<reason>"`. The reason is saved with the model and shown, as you
+  typed it, on the report's model health slide and the dashboard, and the model
+  is at best "Usable with caution". Nothing gets past a file the engines can't
+  read right, such as one with negative spend.
 - **`rapid-mmm schedule add --skip-check` takes a reason too,** and gives it
   to every fit. A schedule set up with the old flag stops before fitting and
   says how to set it up again with a reason.

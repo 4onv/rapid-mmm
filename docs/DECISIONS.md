@@ -1783,6 +1783,17 @@ Already merged for it: the split of `init`, `check` and `doctor` into functions 
 - **In the wizard's upload screen:** read files that aren't UTF-8 (charset-normalizer finds the encoding, Windows-1252 included) or that use semicolons, strip spaces from column names, and match the names whatever their case, with a message when something can't be fixed.
 - **Bugs:** the "So what" heading with nothing under it on slide 10 ([issue 84](https://github.com/dataloton/rapid-mmm/issues/84)), and the region cards that overlap from about 12 regions up ([issue 85](https://github.com/dataloton/rapid-mmm/issues/85)). Both are layout faults: nothing on either slide is false. Added 2026-12-27: the report stops with a math error when a channel's middle return is zero ([issue 123](https://github.com/dataloton/rapid-mmm/issues/123)).
 - **With the wizard's data screen: `rapid-mmm check` names a region the config gets wrong** ([issue 116](https://github.com/dataloton/rapid-mmm/issues/116)), with the hint the fits give. Until then the mistake shows up at the fit, which stops before sampling.
+- **Before the wizard's screens, what the commands under them got wrong** (added 2026-12-29), each in its own pull request:
+  - the currency, gaps in the weeks and engines not fitted yet ([issue 144](https://github.com/dataloton/rapid-mmm/issues/144), [issue 146](https://github.com/dataloton/rapid-mmm/issues/146), [issue 147](https://github.com/dataloton/rapid-mmm/issues/147));
+  - [a count taken for money](#a-count-isnt-money-and-its-columns-name-says-so-2026-12-29) ([issue 152](https://github.com/dataloton/rapid-mmm/issues/152), [issue 153](https://github.com/dataloton/rapid-mmm/issues/153));
+  - a sentence wherever Robyn or the no-media forecast is compared with a model that left out weeks they kept ([issue 145](https://github.com/dataloton/rapid-mmm/issues/145)). Leaving the weeks out of those fits too waits for [0.13](#013).
+- **Found while building those, also for 0.12.4** (added 2026-12-30):
+  - Meridian is never compared with the no-media forecast when `init` added a population column ([issue 168](https://github.com/dataloton/rapid-mmm/issues/168)).
+  - PyMC-Marketing fits on national data skip the check on starting assumptions ([issue 171](https://github.com/dataloton/rapid-mmm/issues/171)).
+  - `rapid-mmm health MODEL` leaves the no-media forecast out ([issue 174](https://github.com/dataloton/rapid-mmm/issues/174)). It is fixed together with the sentence on left-out weeks.
+  - hb fitted with the config `init` writes gets D on every channel ([issue 175](https://github.com/dataloton/rapid-mmm/issues/175)).
+  - The test planner takes the spend off a count ([issue 176](https://github.com/dataloton/rapid-mmm/issues/176)). Ranking tests without the value of an order waits for 0.13.
+  - A scheduled refresh doesn't make the no-media forecast again, and doesn't say so ([issue 177](https://github.com/dataloton/rapid-mmm/issues/177)). In 0.12.4 its summary says so. Making the forecast again waits for 0.13.
 
 Moved out of 0.12.3 on 2026-12-25, to a later release than 0.12.4:
 
@@ -1818,6 +1829,15 @@ Moved here on 2026-12-27 from the 0.12.1 plan, which is removed. Beside [every e
   - *Proposed length: 13 weeks, or 8 when the file has fewer than 117.* Thirteen weeks are a full quarter, so one promotion or holiday weighs less in the average error than it would over 8. They cost 8% of three years of data. 117 is 104 + 13: with fewer weeks, 13 held out would leave less than the two full years of training that the benchmark needs for its yearly term. A shorter file can't spare as much, and 8 weeks are about the fewest I would judge a forecast on. This is my judgement, not a tested limit.
   - *To check first:* the effect on fit time (PyMC-Marketing fits twice when weeks are held out), whether files of about a year or less should get a holdout at all, and tests that fall in the held-out weeks, which can't calibrate a fit.
 - **mutmut, for tests only** (added 2026-12-28), so that mutation checks run the same way on every pull request.
+- **What I found and left while building 0.12.4's commands** (added 2026-12-29):
+  - A Robyn fit renames the columns Robyn can't use, where 0.12.4 stops and names them ([issue 155](https://github.com/dataloton/rapid-mmm/issues/155)).
+  - `rapid-mmm check` takes about ten minutes with 21 channels ([issue 156](https://github.com/dataloton/rapid-mmm/issues/156)), and can name a currency that the models won't have ([issue 157](https://github.com/dataloton/rapid-mmm/issues/157)). By region, a week with a wrong date gives two findings ([issue 159](https://github.com/dataloton/rapid-mmm/issues/159)).
+  - A model with no currency is compared as if it had another one ([issue 158](https://github.com/dataloton/rapid-mmm/issues/158)).
+  - Models of orders and of sign-ups are compared as if they counted the same thing ([issue 178](https://github.com/dataloton/rapid-mmm/issues/178)). From 0.12.4 an export records its outcome's column, so the two can be told apart.
+  - A few sentences can round a count's return to 0.00 ([issue 179](https://github.com/dataloton/rapid-mmm/issues/179)), and the check on starting assumptions says revenue for a model of orders ([issue 180](https://github.com/dataloton/rapid-mmm/issues/180)).
+  - The published schemas refuse Robyn's answers, and most answers when one model is loaded ([issue 160](https://github.com/dataloton/rapid-mmm/issues/160)).
+  - A registered test of orders stops the Meridian fit of a model of orders, since Meridian takes no test for a count ([issue 170](https://github.com/dataloton/rapid-mmm/issues/170)). The fit should leave the test out and say so.
+  - Robyn and the no-media forecast fit the weeks that `exclude_geo_weeks` names ([issue 145](https://github.com/dataloton/rapid-mmm/issues/145)). To settle first: what Robyn does with a week that one region leaves out, since it fits one national series.
 
 ### 0.13.1, with the Colab handoff
 
@@ -1868,6 +1888,7 @@ Moved here when the setup wizard took 0.12.4.
 
 - **Platform lift studies as a test type in the experiment registry** (small). They count for less than a geo test: the platform that sells the ads usually runs and reads them, and they see only the sales that platform can match to a person. How much less is a rule to fix before any is graded. On how such studies find a fair comparison group: Johnson, Lewis and Nubbemeyer (2017), "Ghost Ads: Improving the Economics of Measuring Online Ad Effectiveness", Journal of Marketing Research 54(6), 867–884, [doi:10.1509/jmr.15.0297](https://doi.org/10.1509/jmr.15.0297) ([SSRN 2620078](https://doi.org/10.2139/ssrn.2620078)).
 - **Regions that open partway through.** Leave each region's weeks before its launch out of the fit, for every engine that can do it, and keep them in the file. For now such a file is [refused](#weekly-data-with-rows-missing-is-refused-by-every-engine-2026-12-27), so the user drops the region or starts every region at the launch. hb, PyMC-Marketing and Meridian can already leave chosen region-weeks out (`exclude_geo_weeks`), but only when the file has rows for them. Robyn fits one national series, so it has no region to leave out. To settle first: that the weeks left out count in no total, scale, holdout or carryover, and that the data check accepts them.
+- **A client report for counts,** such as orders or sign-ups ([issue 154](https://github.com/dataloton/rapid-mmm/issues/154), added 2026-12-29): the cost per order, with no breakeven and no profit. Until then [no report is built for one](#a-count-isnt-money-and-its-columns-name-says-so-2026-12-29).
 
 Also from the 0.12.1 plan, with no release set:
 

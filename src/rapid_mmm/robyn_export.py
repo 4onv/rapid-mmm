@@ -770,7 +770,7 @@ def names_r_keeps(columns: list[str]) -> None:
     """Stop before R starts on a column name that R doesn't leave as it is.
     Robyn refuses a space. It rewrites any other ("Jour_d'achat" becomes
     "Jour_d.achat"), then says that the dates are wrong or that the data
-    don't have the column."""
+    don't have the column (issue 155)."""
     refused = [c for c in columns if not KEPT_BY_R.fullmatch(c)]
     if refused:
         one = len(refused) == 1
