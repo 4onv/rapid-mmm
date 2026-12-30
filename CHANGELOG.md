@@ -24,6 +24,11 @@ have the details. All data in the repo is synthetic.
   it the file reports a skip with the reason instead of most of its tests
   failing; the one calibration-refused test that loads a report skips the same
   way. CI still requires the extra through `REQUIRE_REPORT=1`.
+- **The [`list_models` schema](docs/schemas/list_models.json) now accepts
+  forecasts and multi-touch attribution entries** ([issue 163](https://github.com/dataloton/rapid-mmm/issues/163)).
+  The [response guide](docs/tool_responses.md#list_models) also covers
+  Robyn's Pareto models, creatives and channel synergies. The tool's
+  answers are unchanged.
 
 - `rapid-mmm check` no longer rounds a warning up to its own limit
   ([issue 148](https://github.com/dataloton/rapid-mmm/issues/148)). On
