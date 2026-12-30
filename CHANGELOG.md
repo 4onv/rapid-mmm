@@ -16,11 +16,12 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
-- **The scenario render test now skips without python-pptx**
+- **The report scenario tests now skip as a whole file without python-pptx**
   ([issue 124](https://github.com/dataloton/rapid-mmm/issues/124)).
-  Without the `report` extra it reports a skip with the reason instead of
-  failing with `ModuleNotFoundError`; CI still requires it through
-  `REQUIRE_REPORT=1`.
+  `tests/test_report_scenarios.py` needs the whole `report` extra, so without
+  it the file reports a skip with the reason instead of most of its tests
+  failing; the one calibration-refused test that loads a report skips the same
+  way. CI still requires the extra through `REQUIRE_REPORT=1`.
 
 - **The client report now counts all of a channel's spend columns**
   ([issue 142](https://github.com/dataloton/rapid-mmm/issues/142)). For models

@@ -1,8 +1,8 @@
 """The report's scenario engine (stage 1b): presets, business constraints,
 the exact allocation, the cost of constraints, and engine agreement.
 
-Needs the ``report`` extra (scipy, pandas); CI sets REQUIRE_REPORT=1 so
-these can't skip there.
+Needs the ``report`` extra (scipy, pandas, reportlab, python-pptx); CI sets
+REQUIRE_REPORT=1 so these can't skip there.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 REQUIRED = os.environ.get("REQUIRE_REPORT") == "1"
-for _mod in ("scipy", "pandas"):
+for _mod in ("scipy", "pandas", "reportlab", "pptx"):
     if REQUIRED:
         __import__(_mod)
     else:
@@ -463,8 +463,6 @@ def test_e_renders_with_the_test_constraints(tmp_path):
     """Stage 1b's done criterion: business E's report, appendix included,
     renders with the constraints from the test config, and the slides say
     what the constraints did."""
-    if not REQUIRED:
-        pytest.importorskip("pptx")
     from rapid_mmm.report import appendix as A
     from rapid_mmm.report import business, render
     from rapid_mmm.report.model import Report
