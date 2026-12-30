@@ -515,6 +515,13 @@ once in a full run and its error text wasn't kept. It passed 40 times out of
 40 afterwards, so its cause isn't known. A test that starts a server now has
 a limit on every wait and shows the server's standard error when it fails.
 
+*2026-12-29, v0.12.4.* A language can stay on in the same way. In the new
+`tests/test_missing_channel.py`, a fixture shared by the file built slides in
+French and yielded inside `with i18n.use("fr")`. The block closes when the
+file ends, so every later test ran in French and 10 failed. The fixture now
+returns the slides, and a second one, made for each test, switches the
+language on. No other fixture in `tests/` yields inside `i18n.use`.
+
 ## A schema built from some of a tool's calls drops the others' fields
 
 *2026-12-21 · v0.12.1*

@@ -958,3 +958,30 @@ map's box are checked as exact sentences on business C, D and E and sample A,
 and on made-up returns for each case.
 
 Tests: `tests/test_strongest_channel.py`.
+
+## A channel one model lacks still costs money
+
+*2026-12-29, v0.12.4.* The report compared the channels every model has, which
+is right for a comparison. It used the same list for the spend, and that was
+wrong ([issue 141](https://github.com/dataloton/rapid-mmm/issues/141)). With
+CRM taken out of business E's Meridian results, the cover said nine channels
+and 74.3M, and nothing in the report said a channel was missing.
+
+- **Two lists, two uses.** `Inputs.channels()` is what can be ranked and
+  graded. `Inputs.every_channel()` is what the business spent money on.
+  `missing_channels()` is the difference, with the models that lack each one.
+- **A total needs a model with every channel.** A model without TV may credit
+  TV's effect to another channel or to its base sales. Its revenue from media
+  is then about something else, so the report leaves that model out of the
+  totals and says which ones it used.
+- **Name it where the reader looks.** The missing channel can be the largest
+  budget. The summary says so in its findings, and a footnote isn't enough.
+- **Two names for one channel look like two missing channels.** With `social`
+  in one model and `facebook` and `instagram` in another, no model has every
+  channel. The report stops and asks for one name. Adding the three would
+  count the same spend twice.
+- **A bar of zero width can't be hovered.** The dashboard's contributions
+  chart gave 0% for a channel the model doesn't have. It now has no bar, and
+  the line above the chart says "TV: not in this model".
+
+Tests: `tests/test_missing_channel.py`, `tests/test_report_text_gaps.py`.

@@ -692,6 +692,9 @@ def draw_breakdown(c: Canvas, s: Slide, top: float):
         c.text(rx + 18, top + 30 + 60, share, 40, "dxb", TEAL)
         c.text(rx + 18, top + 30 + 94, name, 17, "b", INK)
         c.text(rx + 18, top + 30 + 120, sub, 14, "r", MUTED)
+    if d.get("missing"):    # the models without a bar, and why
+        c.para(x, top + (30 + 150 + 24 if rs else 34 if d["regions_title"] else 0), R - x, d["missing"], 17, "sb", INK,
+               lh=1.4)
     foot(c, s)
 
 

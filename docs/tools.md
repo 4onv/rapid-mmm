@@ -608,8 +608,10 @@ A few rules keep the comparison fair:
   model held out the same weeks; otherwise you get a warning instead of
   numbers that look comparable but aren't.
 - **Warnings** flag models covering different periods, currencies or outcomes,
-  different current spend on a channel, channels only one model has, and
-  models whose health verdict is "Not reliable" or "Unknown".
+  different current spend on a channel, a channel that some model doesn't
+  include, and models whose health verdict is "Not reliable" or "Unknown". A
+  model without a channel the others have gives no budget advice to compare,
+  since it splits its budget over fewer channels.
 - **Knock-on conflicts.** With the same total budget, if one model moves money
   into a channel it has to take it from another. When the models rate that
   other channel alike, as with search and social here, the summary says in

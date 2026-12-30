@@ -79,10 +79,13 @@ declare it under `diagnosis.monthly`.
 | `tv_spend`, `search_spend`, `social_spend` | Spend in the week, one column per channel, in the config's `currency`. Zero when off air; never blank. |
 
 Name the columns as you like. The config's `channel_columns` maps each one
-to a channel. Give each column its own channel name: no engine fits a channel
-with several columns under `channel_columns`. If a channel's spend is split
-over several, add them into one column in the file, or keep them as separate
-channels. A channel can't have the same name as a control.
+to a channel, one column per channel. If a channel's spend is split over
+several columns, add them into one column in the file, or keep them as
+separate channels. The engines don't add them up: hb and Robyn refuse the
+config, and PyMC-Marketing and Meridian stop before sampling with an error of
+their own. hb can fit a channel on several columns as creatives
+(`creatives.spend_columns`), and adds up their spend for the channel's total.
+A channel can't have the same name as a control.
 A competitor's spend isn't your media: put it in `control_columns`.
 
 The client report adds all the spend columns belonging to each fitted
