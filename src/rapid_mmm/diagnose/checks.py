@@ -563,6 +563,15 @@ def anomaly_check(p: Panel) -> list[dict]:
 
 # ------------------------------------------------------------- 3. identifiability
 
+def _below_limit(value: float, limit: float, usual: str, finer: str) -> str:
+    """Show an extra decimal if a flagged value would round up to its limit."""
+    for spec in (usual, finer):
+        shown = format(value, spec)
+        if shown != format(limit, spec):
+            return shown
+    return f"just under {format(limit, usual)}"
+
+
 def identifiability(p: Panel, dc: dict) -> list[dict]:
     ch, out = dc["channels"], []
     bad = {c: v["spend_levels"] for c, v in ch.items() if v["shape"] == "not identifiable"}
@@ -577,7 +586,9 @@ def identifiability(p: Panel, dc: dict) -> list[dict]:
     rare = {c: round(v["national_weeks_on"] / v["weeks"], 3) for c, v in ch.items()
             if v["national_weeks_on"] / v["weeks"] < MIN_ON_AIR_SHARE}
     out.append(_c("identifiability.weeks_on_air", "warn" if rare else "pass",
-                  ("Rarely on air: " + ", ".join(f"{_label(c)} in {s:.0%} of weeks" for c, s in rare.items())
+                  ("Rarely on air: "
+                   + ", ".join(f"{_label(c)} in {_below_limit(s, MIN_ON_AIR_SHARE, '.0%', '.1%')} of weeks"
+                               for c, s in rare.items())
                    + f" (under {MIN_ON_AIR_SHARE:.0%}). Its effect rests on a handful of weeks.") if rare
                   else f"Every channel is on air in {MIN_ON_AIR_SHARE:.0%} of weeks or more.",
                   on_air_share={c: round(v["national_weeks_on"] / v["weeks"], 3) for c, v in ch.items()},
@@ -587,7 +598,8 @@ def identifiability(p: Panel, dc: dict) -> list[dict]:
             and v["within_geo_cv_on_air"] < MIN_WITHIN_GEO_CV}
     out.append(_c("identifiability.within_region", "warn" if flat else "pass",
                   (f"Little week-to-week variation{p.inside} when on air: "
-                   + ", ".join(f"{_label(c)} (cv {v:.2f})" for c, v in flat.items())
+                   + ", ".join(f"{_label(c)} (cv {_below_limit(v, MIN_WITHIN_GEO_CV, '.2f', '.3f')})"
+                               for c, v in flat.items())
                    + f" (under {MIN_WITHIN_GEO_CV:.2f}). Its effect is learnt from on/off switches only.")
                   if flat else ("Every channel varies from week to week while on air." if p.national
                                 else "Every channel varies within regions while on air."),

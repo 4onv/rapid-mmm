@@ -16,6 +16,11 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
+- `rapid-mmm check` no longer rounds a warning up to its own limit
+  ([issue 148](https://github.com/dataloton/rapid-mmm/issues/148)). On
+  business D, online video's variation now reads 0.097 instead of 0.10.
+  The same fix applies to the share of weeks on air.
+
 - **The client report now counts all of a channel's spend columns**
   ([issue 142](https://github.com/dataloton/rapid-mmm/issues/142)). For models
   fitted per creative, the media investment, business context, spend
