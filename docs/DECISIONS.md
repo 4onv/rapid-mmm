@@ -801,7 +801,7 @@ the slide order follow [design/report_reference.html](design/report_reference.ht
 
 ### Business slides' tables keep 13 px or more; slide 13's cards follow the reference's sizes (2026-12-13)
 - **Decision:** on a business slide, no table text goes below 13 px (headers and ranges included). Slide 13's region table is 15 px with 13 px ranges, as in the reference. To make room, the scenario cards take the reference's sizes: 24 px figures, 12 px labels and ranges, 13 px model names and a tighter header. Each figure column is as wide as its label and range need. The biggest moves always run down two columns, and a flag that doesn't fit beside its move goes under it. The table sits 14 px under the cards with the reference's tighter header row. Appendix tables may still shrink to 10 px.
-- **Rejected:** fewer regions on slide 13 (four is what the reference shows); a shorter flag text such as "beyond data" (it would change the wording on every slide that uses the flag); dropping the model-by-model line from the cards (it is the cards' agreement evidence).
+- **Rejected:** fewer regions on slide 13 (four is what the reference shows; *changed 2026-12-29:* [fewer when four don't fit](#the-scenarios-give-each-grades-quarterly-limit-2026-12-29)); a shorter flag text such as "beyond data" (it would change the wording on every slide that uses the flag); dropping the model-by-model line from the cards (it is the cards' agreement evidence).
 - **Where:** `report.draw_appendix` (`BUSINESS_MIN_TEXT`, `table(min_text=, compact=)`, `_card`, `_kpi_widths`, `_moves`); `tests/test_report.py::test_no_table_text_on_a_business_slide_is_below_13px`.
 
 ### Business E's run uses the calibrated PyMC-Marketing fit (2026-12-12)
@@ -1758,6 +1758,17 @@ Always-on channels with 6 weeks of spend lost, share where a lost stretch is nam
 - **Rejected:** stopping a fit when the name doesn't say, which would stop most models of `sales`; asking for a new fit, since the label is only written at the export. Robyn fitted twice on the same orders, told `revenue` and then `kpi`, exported the same files byte for byte except for the label. Also a new setting to say that the `"revenue"` of a column such as `sign_ups` is meant: renaming the column says it.
 - **Where:** `outcomes.record`, `outcomes.says_count`, `MMMResults.money_outcome`, `dashboard.with_counts`, `cli.refresh.no_report`; tests `tests/test_outcomes.py`, `tests/test_dashboard_counts.py`, `tests/test_cli_refresh.py`; [the learning](learnings/tooling.md#a-label-that-nobody-had-chosen).
 
+### The scenarios give each grade's quarterly limit (2026-12-29)
+- **Decision:** a move on the scenarios slide or a region's scenario page that is larger than its channel's grade allows in one quarter carries the limit ("C: at most 5% a quarter"), for A, B and C. A D already carries "test first" or "evidence first". The limits are the buying limits of 2026-12-21, or the run's `buying_limits.json`.
+- **Why:** business E's best case raised TV, a C, by 50% with no flag, while TV's own page allowed 5% a quarter.
+- **The flag gives the pace of a yearly plan.** Each step is a share of the spend at the time, so F's 23% rise on TV, a B, takes two quarters, and "past its limit" would have been wrong. F's 50% cut on paid social, also a B, takes five, since four steps of 15% cut 48%. A 50% cut on a C takes 14. So the note under the cards says the yearly figures apply once every move is complete, which can take several years.
+- **As shown:** the limit is compared with the percentage on the slide, so "+15%" on a B has no flag.
+- **Colour:** the pace is amber, and red stays for a D and for "beyond observed spend". A move can carry both. The words say it without the colour.
+- **Room on the slide:** the region table shows as many of its four regions as fit above the note. Business D's cards carry two flags on some moves, so its slide shows three regions and the note counts the other 15. In French, the models' columns on the cards are as wide as their names need.
+- **No figure changes.** The scenarios keep the same bands for every grade.
+- **Rejected:** a longer note, "in steps, that can take several years". It added a line on business F's slide and pushed the region table below 15 px.
+- **Where:** `_pace`, `_pace_note` and `_overview` in `report/appendix.py`, `quarter_limit` in `report/answers.py`, `PACE` and `_engine_widths` in `report/draw_appendix.py`; tests `tests/test_quarterly_limits.py`; [the learning](learnings/report.md#a-limit-stated-on-one-page-binds-the-others).
+
 ### Planned for 0.12.3 (2026-12-24, changed 2026-12-25)
 Cut on 2026-12-25 to three pull requests, in the order below, to ship by 2027-01-01. The last two stop false claims to clients, which wait only for a release that ships within 7 days ([How releases work](#how-releases-work)), and the release couldn't do that with the wizard in it. The wizard and the two slide bugs moved to [0.12.4](#planned-for-0124-2026-12-25). If 0.12.3 can't ship by then, the two fixes go out alone as a `.postN` of 0.12.2.
 
@@ -1828,6 +1839,10 @@ Moved here on 2026-12-27 from the 0.12.1 plan, which is removed. Beside [every e
   - *This reverses a decision of 2026-12-27.* For the ARIMA benchmark's fallback I chose not to change what `init` writes, because it would change new Robyn fits. But without a holdout nothing can compare a model with a forecast that uses no media, and businesses C, D and E showed how easily that goes unnoticed. New Robyn fits will change, and the release notes must say so. The fallback stays for configs with no holdout.
   - *Proposed length: 13 weeks, or 8 when the file has fewer than 117.* Thirteen weeks are a full quarter, so one promotion or holiday weighs less in the average error than it would over 8. They cost 8% of three years of data. 117 is 104 + 13: with fewer weeks, 13 held out would leave less than the two full years of training that the benchmark needs for its yearly term. A shorter file can't spare as much, and 8 weeks are about the fewest I would judge a forecast on. This is my judgement, not a tested limit.
   - *To check first:* the effect on fit time (PyMC-Marketing fits twice when weeks are held out), whether files of about a year or less should get a holdout at all, and tests that fall in the held-out weeks, which can't calibrate a fit.
+- **One source for what each grade allows** ([issue 143](https://github.com/dataloton/rapid-mmm/issues/143), added 2026-12-29). Every page, the dashboard and `grade_models` take a grade's advice from one place, in English and French, and a test with one channel of each grade fails when two pages disagree.
+  - *A C allows up to 5% a quarter,* as decided on 2026-12-21. The executive summary and the budget map say "don't move budget" for a C today, and will follow it.
+  - *For a D, every page gives the channel's own next step first.* Today the channel's page says to fix the model or the data, and the summary and the scenarios say to test.
+  - *Open question:* should the scenarios' headline say it too, for example "+4.03M a year once complete"?
 - **mutmut, for tests only** (added 2026-12-28), so that mutation checks run the same way on every pull request.
 - **What I found and left while building 0.12.4's commands** (added 2026-12-29):
   - A Robyn fit renames the columns Robyn can't use, where 0.12.4 stops and names them ([issue 155](https://github.com/dataloton/rapid-mmm/issues/155)).

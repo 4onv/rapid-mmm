@@ -139,8 +139,9 @@ def test_slide_13_lists_only_regions_with_pages_and_points_to_the_rest(d_default
     inp, f, _ = d_default
     s13 = A.scenarios_overview(f)
     shown = [r["geo"] for r in s13.data["table"]["rows"]]
-    assert set(shown) == set(_by_revenue(inp)[:A.SLIDE13_REGIONS])
-    assert any("The other 14 regions are in the appendix" in n for n in s13.footnotes)
+    # 0.12.4: with each move's quarterly limit on the cards, three of the four fit above the note
+    assert set(shown) == set(_by_revenue(inp)[:3])
+    assert any("The other 15 regions are in the appendix" in n for n in s13.footnotes)
     inp0 = rdata.load(D_RUN, {"region_pages": 0})
     s0 = A.scenarios_overview(Facts(inp0))
     assert "table" not in s0.data

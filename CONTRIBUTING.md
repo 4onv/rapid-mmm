@@ -25,7 +25,7 @@ git clone https://github.com/dataloton/rapid-mmm.git
 cd rapid-mmm
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
+pip install -e ".[dev,report]"
 ```
 
 On macOS or Linux, use `python3.12 -m venv .venv` and

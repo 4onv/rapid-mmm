@@ -338,11 +338,11 @@ instead; it installs the same commands plus the test suite:
 git clone https://github.com/dataloton/rapid-mmm.git
 cd rapid-mmm
 py -3.12 -m venv .venv
-& .venv\Scripts\python.exe -m pip install -e ".[dev]"
+& .venv\Scripts\python.exe -m pip install -e ".[dev,report]"
 ```
 
 (On macOS or Linux: `python3.12 -m venv .venv`, then
-`.venv/bin/python -m pip install -e ".[dev]"`.)
+`.venv/bin/python -m pip install -e ".[dev,report]"`.)
 
 ### Try it first on the sample data
 
