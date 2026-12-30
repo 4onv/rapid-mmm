@@ -21,6 +21,7 @@ from ..known_text import known
 from . import answers, fmt, rules
 from .business import CHANNEL_COLOURS, Facts, _ynote, _years, _yshort, shown_lift
 from .data import ENGINE_COLOUR, ENGINE_LABEL, channel_spend, run_notes
+from .draw_appendix import scenario_table_fits
 from .model import Slide
 
 PRESET_COLOUR = {"cut": "#B91C1C", "flat": "#0F766E", "best": "#2563EB"}
@@ -186,9 +187,34 @@ def widened_channels(cons, preset: dict, pool) -> set[str]:
     return out
 
 
+def _pace(f: Facts, c: str, ch: float) -> str | None:
+    """The quarterly limit of the channel's grade, beside a move that goes
+    past it as shown (0.12.4). It gives the pace: the move takes several
+    quarters. A D carries its own flag, which says what comes first."""
+    g = f.grade[c]
+    if g not in ("A", "B", "C"):
+        return None
+    limit = answers.quarter_limit(f.inp.headline(c), g)
+    if abs(fmt.half_up(ch * 100)) <= limit:
+        return None
+    return t("scen.flag_pace", grade=g, limit=answers.limit_text(limit))
+
+
+def _d_flag(f: Facts) -> str:
+    return t("scen.flag_d_no_test" if f.no_test() else "scen.flag_d")
+
+
+def _pace_note(f: Facts, cards: list[dict]) -> str:
+    """What the quarterly limits mean, when a card shows one."""
+    if not any(mv[4] for card in cards for mv in card.get("moves", [])):
+        return ""
+    return t("scen.note_pace", yearly=_yearly(f))
+
+
 def _moves(f: Facts, cur: dict, plan: dict, extrap: dict, preset: dict, widened: set, n: int = 4):
     """The largest moves, each against ``cur`` (the spend of the plan's own
-    scope). Returns the rows and their channel keys."""
+    scope): channel, change, tone, flag, and its grade's quarterly limit.
+    Returns the rows and their channel keys."""
     rows = []
     for c in f.every:
         if cur[c] <= 0:
@@ -200,7 +226,7 @@ def _moves(f: Facts, cur: dict, plan: dict, extrap: dict, preset: dict, widened:
         if not in_band(ch, preset) and c in widened:
             flag = t("scen.flag_widened")
         elif f.grade[c] == "D":
-            flag = t("scen.flag_d_no_test" if f.no_test() else "scen.flag_d")
+            flag = _d_flag(f)
         elif c in f.missing:                          # held until every model has it, never "test first"
             flag = t("scen.flag_missing")
         elif f.grade[c] == rules.NOT_GRADED:          # v0.12: ungraded moves carried no flag
@@ -210,7 +236,8 @@ def _moves(f: Facts, cur: dict, plan: dict, extrap: dict, preset: dict, widened:
         rows.append((abs(ch), c, ch, flag))
     rows.sort(key=lambda r: (-r[0], f.every.index(r[1])))
     rows = rows[:n]
-    return [[f.lab(c), fmt.change(ch), _tone(ch), flag] for _, c, ch, flag in rows], [r[1] for r in rows]
+    return [[f.lab(c), fmt.change(ch), _tone(ch), flag, _pace(f, c, ch)] for _, c, ch, flag in rows], \
+        [r[1] for r in rows]
 
 
 def _plan_of(r: dict) -> tuple[str, dict] | tuple[None, None]:
@@ -343,6 +370,18 @@ def scenarios_overview(f: Facts) -> Slide:
         head = t("scen.headline", text=text, but=but, names=names)
     else:
         head = t("scen.none")
+    s = _overview(f, cards, head, SLIDE13_REGIONS)
+    for n in range(SLIDE13_REGIONS - 1, 0, -1):      # as many regions as fit above the notes
+        if scenario_table_fits(s):
+            break
+        s = _overview(f, cards, head, n)
+    return s
+
+
+def _overview(f: Facts, cards: list[dict], head, n_regions: int) -> Slide:
+    """The slide with up to ``n_regions`` regions in its table; its note
+    counts the others."""
+    sc, yearly = _scen(f), _yearly(f)
     data = {"cards": cards}
     hb = _hb(f)
     n_more = 0
@@ -351,7 +390,7 @@ def scenarios_overview(f: Facts) -> Slide:
         rev = {g: hb.results.for_geo(g).total_outcome for g in geos}
         if f.inp.weekly is not None:   # the region pages exist: list only regions that have one
             geos = region_split(f, rev)[0]
-        top = set(sorted(geos, key=lambda g: (-rev[g], g))[:SLIDE13_REGIONS])
+        top = set(sorted(geos, key=lambda g: (-rev[g], g))[:n_regions])
         shown = [g for g in geos if g in top]
         n_more = len(rev) - len(shown)
         if shown:
@@ -359,8 +398,9 @@ def scenarios_overview(f: Facts) -> Slide:
     # v0.12 (wording approved 2026-12-14): Robyn's caveat rides in the first
     # note's brackets, so its own footnote doesn't push the region table
     # below the reference's 15 px.
-    notes = _whole_note(f) + [t("scen.note", yearly=yearly, n=len(f.whole), robyn=bool(_robyn_note(f)),
-                                graded=f.graded, no_test=f.no_test())]
+    shows_d = any(mv[3] == _d_flag(f) for card in cards for mv in card.get("moves", []))
+    notes = _whole_note(f) + [seq(t("scen.note", yearly=yearly, n=len(f.whole), robyn=bool(_robyn_note(f)),
+                                    graded=f.graded, no_test=f.no_test(), shows_d=shows_d), _pace_note(f, cards))]
     if data.get("table"):
         notes.append(t("scen.note_table", model=_ename(hb)))
     if n_more:
@@ -408,7 +448,7 @@ def _region_table(f: Facts, hb, geos: list) -> dict:
     return {"columns": cols, "rows": rows}
 
 
-SLIDE13_REGIONS = 4   # rows that fit under slide 13's cards at a readable size, ranges included
+SLIDE13_REGIONS = 4   # the most rows under slide 13's cards; fewer when they would reach the notes
 
 
 # ---------------------------------------------------------------- appendix
@@ -831,8 +871,8 @@ def _region_scenario(f: Facts, g, rl, run) -> Slide:
           "title": t("region.changes")}
     return Slide("scenarios", "appendix", t("scen.kicker", name=rl.upper()), head, "region_scenario.flat_and_best",
                  data={"cards": cards, "changes": ch},
-                 footnotes=[t("region.scenario_note", model=_ename(_hb(f)), name=rl,
-                              margin=rules.margin_label(f.inp.margin))])
+                 footnotes=[seq(t("region.scenario_note", model=_ename(_hb(f)), name=rl,
+                                  margin=rules.margin_label(f.inp.margin)), _pace_note(f, cards))])
 
 
 def scenarios_by_channel(f: Facts) -> Slide:

@@ -18,6 +18,13 @@ have the details. All data in the repo is synthetic.
 
 - The Windows install-command test now accepts wrapped pip help output
   ([issue 97](https://github.com/dataloton/rapid-mmm/issues/97)).
+- **The report scenario tests now skip as a whole file without python-pptx**
+  ([issue 124](https://github.com/dataloton/rapid-mmm/issues/124)).
+  `tests/test_report_scenarios.py` needs the whole `report` extra, so without
+  it the file reports a skip with the reason instead of most of its tests
+  failing; the one calibration-refused test that loads a report skips the same
+  way. CI still requires the extra through `REQUIRE_REPORT=1`.
+
 - `rapid-mmm check` no longer rounds a warning up to its own limit
   ([issue 148](https://github.com/dataloton/rapid-mmm/issues/148)). On
   business D, online video's variation now reads 0.097 instead of 0.10.
@@ -101,6 +108,19 @@ have the details. All data in the repo is synthetic.
   Thank you to [@AKT1017](https://github.com/AKT1017), who started this
   fix: the first commit names the channels left out of the spend totals
   and the models that lack them.
+- **The budget scenarios show how far each grade lets spend move in a
+  quarter** (part of [issue 143](https://github.com/dataloton/rapid-mmm/issues/143)).
+  Business E's best case raised TV, graded C, by 50% with no warning, while
+  TV's own page allowed 5% a quarter. A move past its channel's limit now
+  carries it, such as "C: at most 5% a quarter", on the scenarios slide and
+  on each region's.
+  - The limits are 30% for an A, 15% for a B and 5% for a C, or those in your
+    `buying_limits.json`. A D still says "test first" or "evidence first".
+  - The note says that the yearly figures apply once every move is complete,
+    which can take several years. No scenario's figures change.
+  - The region table on that slide shows fewer than four regions when four
+    don't fit. Business D's shows three, and its note counts the other 15.
+  - "Moves graded D are flagged" no longer appears on a slide with no D.
 - **An old report may stop or show other totals when you build it again.**
   - It stops when no model has every channel. That happens when one model has
     `social` and another splits it into `facebook` and `instagram`: the
