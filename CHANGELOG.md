@@ -16,6 +16,12 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
+- **The [`list_models` schema](docs/schemas/list_models.json) now accepts
+  forecasts and multi-touch attribution entries** ([issue 163](https://github.com/dataloton/rapid-mmm/issues/163)).
+  The [response guide](docs/tool_responses.md#list_models) also covers
+  Robyn's Pareto models, creatives and channel synergies. The tool's
+  answers are unchanged.
+
 - `rapid-mmm check` no longer rounds a warning up to its own limit
   ([issue 148](https://github.com/dataloton/rapid-mmm/issues/148)). On
   business D, online video's variation now reads 0.097 instead of 0.10.
