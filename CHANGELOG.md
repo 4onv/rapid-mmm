@@ -16,6 +16,8 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
+- The Windows install-command test now accepts wrapped pip help output
+  ([issue 97](https://github.com/dataloton/rapid-mmm/issues/97)).
 - `rapid-mmm check` no longer rounds a warning up to its own limit
   ([issue 148](https://github.com/dataloton/rapid-mmm/issues/148)). On
   business D, online video's variation now reads 0.097 instead of 0.10.

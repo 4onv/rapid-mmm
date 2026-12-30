@@ -1716,3 +1716,10 @@ My first advice for an older report was "export it again with `--config`", and I
 had tried it only on models of revenue. An export's `--outcome` is `revenue`
 unless you give another, so a model of orders came back as one of money. Try a
 repair on a fit that used every option before you tell anyone to make it.
+
+## Pip help can wrap between words
+
+With a long Python path, pip can wrap its usage line between `pip` and
+`install` ([#97](https://github.com/dataloton/rapid-mmm/issues/97)).
+Keep the PowerShell exit-code check and compare the words in stdout
+after joining whitespace. This still rejects help for `pip uninstall`.
