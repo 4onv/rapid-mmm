@@ -58,7 +58,7 @@ example of each.
 
 | File | Required | Contents |
 | --- | --- | --- |
-| `model_info.json` | yes | `model_name`, `outcome`, `currency`, `period`, `total_outcome`, `baseline_outcome`; optional `ci_level`, `interpolation` (`"pchip"`, the default, or `"linear"`), `uncertainty_kind` (`"posterior"`, the default, or `"model_selection"`), `health` (fit diagnostics) and `calibration` (lift tests per channel) |
+| `model_info.json` | yes | `model_name`, `outcome`, `currency`, `period`, `total_outcome`, `baseline_outcome`; optional `outcome_column` and `outcome_from` ([below](#the-outcome-money-or-a-count), from 0.12.4), `ci_level`, `interpolation` (`"pchip"`, the default, or `"linear"`), `uncertainty_kind` (`"posterior"`, the default, or `"model_selection"`), `health` (fit diagnostics) and `calibration` (lift tests per channel) |
 | `channel_summary.csv` | yes | `channel,spend,incremental_outcome,roi,mroi`, one row per channel |
 | `response_curves.csv` | for scenarios | `channel,spend,incremental_outcome`, several spend levels per channel |
 | `response_curve_draws.csv` | for intervals | `channel,draw,spend,incremental_outcome`, one curve per posterior draw |
@@ -97,9 +97,51 @@ currency that the fit config names, as `currency` or `diagnosis.currency`
 for a config that names none. If both are given and differ, the command stops
 before it fits or writes anything. An export command reads the config you give
 it with `--config`. Without one, hb reads the config saved with the model, and
-any export that replaces one from the same fit keeps its currency. The config
-doesn't hold `--outcome` or `--model-name`: give an export the ones the fit had,
-or it says `revenue` and the engine's own name.
+any export that replaces one from the same fit keeps its currency.
+
+### The outcome, money or a count
+
+`outcome` is `revenue` for money and `kpi` for a count. Without `--outcome`,
+every hb, PyMC-Marketing and Robyn fit and export, and the no-media benchmark,
+read it from the name of the outcome column:
+
+| The column's name | The export says |
+| --- | --- |
+| says a count: `orders`, `sign_ups`, `Commandes` | `kpi` |
+| says money: `revenue`, `order_value`, `Chiffre d'affaires` | `revenue` |
+| doesn't say: `y`, `sales`, `Ventes`, `order_total` | `revenue`, and a line says so and how to change it |
+
+`--outcome` always wins: give `--outcome revenue` for a column such as
+`bookings` that holds money. The label is written at the export, so changing it
+takes no new fit, and an export that replaces one from the same fit keeps the
+outcome and the model name that someone gave.
+
+Meridian has no such option. It reads `kpi_type` in its config, `"revenue"` or
+`"non_revenue"`, and without one it fits the outcome as revenue. Changing that
+does take a new fit. When it makes revenue of a column that is plainly a count,
+the fit says so before it starts. With `"non_revenue"` and a `revenue_per_kpi`
+column, Meridian counts orders and gives its results in revenue, so the export
+says `revenue`.
+
+`"revenue"` settles nothing for a name that `init` couldn't read before 0.12.4,
+such as `sign_ups`, `Commandes`, `Inscriptions` or `Réservations`. `init` wrote it
+in those configs by itself, so it doesn't show that anyone chose it. The model is
+taken as one of a count, and gets no client report. If such a column does hold
+money, rename it in the data file, then run `rapid-mmm init` and the fit again.
+Meridian may read a copy of your file that `init` made, so changing the name in
+the file and in the config isn't always enough. `init` needs `--force` to replace
+the configs it wrote, and that drops any setting you added to them.
+
+From 0.12.4 an export also records:
+
+- `outcome_column`, the column's name;
+- `outcome_from`, what decided: `"option"` (`--outcome`), `"config"` (Meridian's
+  `kpi_type`), `"name"` (the column's name) or `"default"` (none of them settles
+  it).
+
+`rapid-mmm-export`, Meridian's export command, needs `--config` for both. It
+also records `"default"` when `kpi_type` was changed after the fit.
+
 
 ### The data profile and its secret
 

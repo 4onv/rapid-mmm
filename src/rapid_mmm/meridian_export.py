@@ -1370,19 +1370,44 @@ def _common_args(p: argparse.ArgumentParser) -> None:
                    help="posterior draws to export for credible intervals (default 200)")
     p.add_argument("--ci-level", type=float, default=0.9)
     p.add_argument("--currency", default="", help=currencies.HELP)
-    p.add_argument("--model-name", default="meridian-mmm")
+    p.add_argument("--model-name", help="the model's name (default: meridian-mmm)")
     p.add_argument("--interactions", help="optional interactions.csv to include")
     p.add_argument("--multipliers", type=float, nargs="+", default=DEFAULT_MULTIPLIERS,
                    help="spend multipliers for the response curves")
 
 
-def _export(mmm, args, calibration_tests: list[dict] | None = None) -> None:
+def _export(mmm, args, calibration_tests: list[dict] | None = None, config: dict | None = None) -> None:
+    """``config`` is the fit config, which names the outcome's column and its
+    type. Without one, as in business F's example, the export doesn't record
+    them."""
     export = extract(mmm, n_draws=args.draws, multipliers=tuple(args.multipliers),
                      ci_level=args.ci_level, currency=args.currency,
-                     model_name=args.model_name, calibration_tests=calibration_tests,
+                     model_name=args.model_name or "meridian-mmm", calibration_tests=calibration_tests,
                      out_dir=args.out)
+    if config:
+        export["model_info"].update(outcomes.record_meridian(config, export["model_info"]["outcome"]))
     out = write_export(export, args.out, interactions=args.interactions)
     print(f"Wrote rapid-mmm export to {out}")
+
+
+def looks_like_a_count(config: dict, file: str) -> str:
+    """A line for before the fit, when Meridian will take an outcome as
+    revenue and its column's name is plainly a count; "" otherwise. A refresh
+    repeats it in its summary, after the fit. Where the config doesn't settle
+    it (``outcomes.record_meridian``), the line says what that costs. A column
+    with a new name goes through ``init``: Meridian may read a copy it made."""
+    column, kpi_type = outcomes.of_config(config), config.get("kpi_type")
+    if outcomes.kind(column) != "count" or outcomes.of_kpi_type(kpi_type or "revenue") != "money":
+        return ""
+    says = (f"{file} says the outcome is revenue, but" if kpi_type else
+            f'{file} has no "kpi_type", so Meridian takes the outcome as revenue, but')
+    line = (f'{says} its column, {column}, {outcomes.LOOKS}. If it is a count, set "kpi_type" to "non_revenue" there '
+            "and fit the model again.")
+    if outcomes.record_meridian(config, "revenue")["outcome_from"] == "config":
+        return line
+    money = ("rename the column in the data file, then run rapid-mmm init and the fit again" if outcomes.misread(column)
+             else 'set "kpi_type" to "revenue" and export the model again with --config')
+    return f"{line} If it is money, {money}: no client report is built until then."
 
 
 def main_export(argv: list[str] | None = None) -> None:
@@ -1417,8 +1442,9 @@ def main_export(argv: list[str] | None = None) -> None:
     else:
         say(regions.unchecked_note(mmm.input_data.geo.values))
     with restored_on_failure(args.out):
-        _export(mmm, args)
-        say(carry_forward(args.out, previous, args.model, same_data=same_data, profile=profile)[1])
+        _export(mmm, args, config=config)
+        say(carry_forward(args.out, previous, args.model, same_data=same_data, profile=profile,
+                          named=bool(args.model_name))[1])
         if config:
             if not (read_info(args.out) or {}).get("data_fingerprint"):
                 stamp_fingerprint(args.out, config["csv_path"])
@@ -1441,9 +1467,10 @@ def main_fit(argv: list[str] | None = None) -> None:
     config, registry_cal = pull_for_fit("meridian", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:
         print(f"Note: {note}")
+    say(looks_like_a_count(config, Path(args.config).name))
     data = read_data(config)
     mmm = fit(config)
-    _export(mmm, args, calibration_tests=parse_calibration(config.get("calibration")))
+    _export(mmm, args, calibration_tests=parse_calibration(config.get("calibration")), config=config)
     stamp(args.out, registry_cal)
     stamp_fingerprint(args.out, config["csv_path"])
     stamp_spend_range(args.out, config)

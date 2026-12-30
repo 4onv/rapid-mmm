@@ -222,10 +222,40 @@ have the details. All data in the repo is synthetic.
     currency wasn't kept.
 
   If your amounts aren't in dollars, export every model of a report again, with
-  `--config` and its fit config. They don't need a new fit. If the fit had an
-  `--outcome` or a `--model-name`, give the same ones: without them the export
-  says `revenue` and the engine's own name, and a model of orders is then read
-  as one of money.
+  `--config` and its fit config. They don't need a new fit. If you gave the fit
+  an `--outcome` or a `--model-name`, give the same ones. An export that replaces
+  one from the same fit keeps both by itself.
+- **Exports, the dashboard and the budget tools no longer take a count, such as
+  orders, for money**
+  ([issue 152](https://github.com/dataloton/rapid-mmm/issues/152)). From 0.9.0
+  to 0.12.3, hb, PyMC-Marketing, Robyn and the ARIMA benchmark exported every
+  outcome as revenue unless `--outcome` said otherwise. From 0.12.0 the budget
+  tools then took the spend off the orders. The dashboard gave orders a currency
+  and compared them with the spend, even when the label was right.
+  - They now read the outcome from its column's name, in every fit and export.
+    `orders` and `Commandes` are counts. `revenue`, `order_amount` and
+    `Chiffre d'affaires` are money. A name that doesn't say, such as `sales` or
+    `order_total`, is still exported as money, and a line says so and how to
+    change it. `--outcome` always wins.
+  - Meridian still goes by the `kpi_type` in its config. When that makes revenue
+    of a column such as `orders`, the fit says so before it starts, and a
+    scheduled refresh repeats it in its summary.
+  - Each export records its outcome column, and whether someone chose the label.
+    One that replaces an export from the same fit keeps an outcome and a model
+    name that someone gave.
+  - The same names decide which tests calibrate a model. A test that counted
+    `Commandes` was used for a model of `Chiffre d'affaires`, with a note, and is
+    now left out. `sign_ups`, `inscriptions` and `reservations` are counts too.
+  - From 0.12.0, `init` took amounts such as `order_amount` and `customer_spend`
+    for counts. If it did for you, set `"kpi_type"` to `"revenue"` in
+    `meridian.json` and export the other models again with `--outcome revenue`.
+
+  In a Meridian config, `"revenue"` settles nothing for a name that `init`
+  couldn't read before 0.12.4, such as `sign_ups`, `Commandes`, `Inscriptions` or
+  `Réservations`: `init` wrote it there by itself. If such a column does hold
+  money, rename it in the data file, then run `rapid-mmm init` and the fit again.
+  No client report is built until then.
+  [The rule](docs/engines.md#the-outcome-money-or-a-count).
 - **Meridian can be fitted on a count with the config `init` writes**
   ([issue 169](https://github.com/dataloton/rapid-mmm/issues/169)). From 0.12.0
   to 0.12.3, `init` wrote `"kpi_type": "non-revenue"`. Meridian spells it
@@ -275,8 +305,8 @@ have the details. All data in the repo is synthetic.
   writes it to its `summary.txt`. [The rules](docs/data_requirements.md), and
   [what they can miss](docs/commands.md#what-the-check-can-miss).
 - **`rapid-mmm init` knows common French column names,** such as `Semaine`,
-  `Région`, `Chiffre d'affaires` and `Dépenses TV`, and names that last channel
-  `TV`. If you set up such a file before, run `init` with
+  `Région`, `Chiffre d'affaires`, `Commandes` and `Dépenses TV`, and names that
+  last channel `TV`. If you set up such a file before, run `init` with
   `--channels "Dépenses TV=Dépenses TV"` to keep the name your tests and earlier
   fits use.
 

@@ -207,7 +207,7 @@ generator only: it fits nothing, and nothing is translated at fit time.
 | `--geo` | the region column, for data by region (leave out for national data) |
 | `--controls` | control columns (promotions, price, holidays) |
 | `--population` | each region's population, for Meridian |
-| `--kpi-type` | whether the outcome is money (`revenue`) or a count such as orders (`non-revenue`). Without it, `init` reads it from the column's name and says how; a name that doesn't tell (`sales`) is read as money. For a count, the printed fit commands add `--outcome kpi`, the name Meridian gives it, so the four models can be compared |
+| `--kpi-type` | whether the outcome is money (`revenue`) or a count such as orders (`non-revenue`). Without it, `init` reads it from the column's name and says how; a name that doesn't tell (`sales`) is read as money. Meridian's config gets the answer as its `kpi_type`. The other engines [read the name](engines.md#the-outcome-money-or-a-count) at each fit, so the printed commands add `--outcome` only when your answer isn't what the name says. For a few names, such as `sign_ups`, `revenue` isn't enough for Meridian, and `init` says to rename the column |
 | `--currency` | the currency of the amounts, by its three-letter code: `EUR`. It goes in all four configs, so every fit, export and report uses it. Without it, a report can't tell which currency your amounts are in |
 | `--out` | the folder to write to (default: `rapid-mmm-models` in this folder) |
 | `--force` | replace or remove every file an earlier `init` wrote there |
@@ -219,9 +219,9 @@ takes it), then for the language (Enter for English). Started by another
 program, it says which flags to give.
 
 It guesses from common names in English and in French, with or without accents
-and capitals: `Semaine`, `Région`, `Chiffre d'affaires`, `Dépenses TV` (channel
-`TV`). `Dépenses concurrents` is offered as a control. A name it doesn't know
-gets no guess.
+and capitals: `Semaine`, `Région`, `Chiffre d'affaires`, `Commandes`,
+`Dépenses TV` (channel `TV`). `Dépenses concurrents` is offered as a control. A
+name it doesn't know gets no guess.
 
 A column whose name says it is a competitor's (`competitor_a_spend`,
 `comp_tv_spend`, `rival_spend`) is offered as a control, never as your own

@@ -1713,6 +1713,6 @@ Every fit and export gets its currency from `currencies.for_command`. When
 other wrong, with nothing said.
 
 My first advice for an older report was "export it again with `--config`", and I
-had tried it only on models of revenue. An export's `--outcome` is `revenue`
-unless you give another, so a model of orders came back as one of money. Try a
+had tried it only on models of revenue. An export's `--outcome` was `revenue`
+unless you gave another, so a model of orders came back as one of money. Try a
 repair on a fit that used every option before you tell anyone to make it.
