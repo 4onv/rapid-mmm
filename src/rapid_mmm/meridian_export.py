@@ -34,7 +34,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import data_check, data_file, regions
+from . import currencies, data_check, data_file, regions
 from .calibrate import pull_for_fit, refuse_registered_rows, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserValueError, require_extra, user_message
@@ -1369,7 +1369,7 @@ def _common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--draws", type=int, default=200,
                    help="posterior draws to export for credible intervals (default 200)")
     p.add_argument("--ci-level", type=float, default=0.9)
-    p.add_argument("--currency", default="")
+    p.add_argument("--currency", default="", help=currencies.HELP)
     p.add_argument("--model-name", default="meridian-mmm")
     p.add_argument("--interactions", help="optional interactions.csv to include")
     p.add_argument("--multipliers", type=float, nargs="+", default=DEFAULT_MULTIPLIERS,
@@ -1388,13 +1388,14 @@ def _export(mmm, args, calibration_tests: list[dict] | None = None) -> None:
 def main_export(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description="Export a fitted Meridian model for rapid-mmm.")
     p.add_argument("--model", required=True, help=".binpb/.txtpb (save_meridian) or .pkl")
-    p.add_argument("--config", help="the fit config, to record the data fingerprint and the "
-                                    "training weeks' spend range")
+    p.add_argument("--config", help="the fit config, for its currency, and to record the data "
+                                    "fingerprint and the training weeks' spend range")
     _common_args(p)
     args = p.parse_args(argv)
     previous = read_info(args.out)     # re-exporting a saved model: no refit
     config = (json.loads(Path(args.config).read_text(encoding="utf-8"))
               if args.config else None)
+    args.currency = currencies.for_command(args, config or {}, undone="Nothing was written.")
     new_fp = data_fingerprint(config["csv_path"]) if config else None
     if config and previous and fingerprints_differ(previous.get("data_fingerprint"), new_fp):
         sys.exit(user_message(
@@ -1435,6 +1436,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     from .checkout import require_checkout
     require_checkout(args.config)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    args.currency = currencies.for_command(args, config)
     checked = data_check.for_command(args, config, "meridian", "rapid-mmm-fit")
     config, registry_cal = pull_for_fit("meridian", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:

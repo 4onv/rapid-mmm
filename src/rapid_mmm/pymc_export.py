@@ -30,7 +30,7 @@ from collections.abc import Mapping
 from importlib.util import find_spec
 from pathlib import Path
 
-from . import data_check, data_file, regions
+from . import currencies, data_check, data_file, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import InternalError, UserValueError, require_extra, user_message
@@ -1553,7 +1553,7 @@ def _common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--draws", type=int, default=200,
                    help="posterior draws to export for credible intervals (default 200)")
     p.add_argument("--ci-level", type=float, default=0.9)
-    p.add_argument("--currency", default="")
+    p.add_argument("--currency", default="", help=currencies.HELP)
     p.add_argument("--model-name", default="pymc-mmm")
     p.add_argument("--outcome", default="revenue",
                    help="what the target measures, e.g. revenue or conversions")
@@ -1574,8 +1574,8 @@ def main_export(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(
         description="Export a fitted PyMC-Marketing MMM (saved with mmm.save) for rapid-mmm.")
     p.add_argument("--model", required=True, help=".nc file written by mmm.save()")
-    p.add_argument("--config", help="the fit's JSON config: its sampling seed when the saved "
-                                    "model predates recording it, and the prior check "
+    p.add_argument("--config", help="the fit's JSON config: its currency, its sampling seed when "
+                                    "the saved model predates recording it, and the prior check "
                                     "(prior_check.json)")
     _common_args(p)
     args = p.parse_args(argv)
@@ -1588,6 +1588,8 @@ def main_export(argv: list[str] | None = None) -> None:
     fit_seed = cfg = report = None
     if args.config:
         cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    args.currency = currencies.for_command(args, cfg or {}, undone="Nothing was written.")
+    if cfg is not None:
         fit_seed = (cfg.get("sampling") or {}).get("seed", 0)
         report = prior_check_report(cfg)       # reads the data file: before anything is written
     mmm = load_model(args.model)
@@ -1636,6 +1638,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     from .checkout import require_checkout
     require_checkout(args.config)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    args.currency = currencies.for_command(args, config)
     checked = data_check.for_command(args, config, "pymc", "rapid-mmm-fit-pymc")
     config, registry_cal = pull_for_fit("pymc", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:

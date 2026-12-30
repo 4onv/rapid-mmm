@@ -35,13 +35,15 @@ import glob
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
+import unicodedata
 from collections import defaultdict
 from datetime import date
 from pathlib import Path, PureWindowsPath
 
-from . import data_check, data_file, regions
+from . import currencies, data_check, data_file, regions
 from .calibrate import pull_for_fit, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
@@ -66,6 +68,9 @@ from .export_common import (
 
 R_SCRIPT = Path(__file__).resolve().parent / "robyn" / "rapid_mmm_robyn.R"
 MIN_ROBYN_VERSION = "3.12.0"
+# The column names R leaves as they are (its make.names): letters with or without accents,
+# digits, dots and underscores, starting with a letter. \w also has ² and ½, which R doesn't take.
+KEPT_BY_R = re.compile(r"(?![0-9_]|\.[0-9])(?:[^\W²³¹½¼¾]|\.)+")
 
 ADSTOCKS = ("geometric", "weibull_cdf", "weibull_pdf")
 DEFAULT_HYPERPARAMETERS = {
@@ -727,7 +732,7 @@ def extract(raw: dict, job: dict, extras: dict, currency: str = "",
 
 def _common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--out", required=True, help="folder to write the export to")
-    p.add_argument("--currency", default="")
+    p.add_argument("--currency", default="", help=currencies.HELP)
     p.add_argument("--model-name", default="robyn-mmm")
     p.add_argument("--outcome", default="revenue",
                    help="what the target measures, e.g. revenue or conversions")
@@ -759,18 +764,42 @@ def one_column_each(channel_columns: dict) -> None:
                            "and use that one."))
 
 
+def names_r_keeps(columns: list[str]) -> None:
+    """Stop before R starts on a column name that R doesn't leave as it is.
+    Robyn refuses a space. It rewrites any other ("Jour_d'achat" becomes
+    "Jour_d.achat"), then says that the dates are wrong or that the data
+    don't have the column."""
+    refused = [c for c in columns if not KEPT_BY_R.fullmatch(c)]
+    if refused:
+        one = len(refused) == 1
+        # Some programs write é as an e and an accent after it. It looks the same, and R doesn't take the accent.
+        apart = any(map(unicodedata.combining, "".join(refused)))
+        whole = "".join(c for c in refused[0] if not unicodedata.combining(c))
+        other = re.sub(r"[\W²³¹½¼¾]+", "_", whole).strip("_")
+        raise UserValueError(
+            what=f"Robyn can't use the column name{'' if one else 's'} {', '.join(map(repr, refused))}.",
+            why=("a column name for Robyn starts with a letter and holds only letters, digits, dots and underscores. "
+                 + ("An accent must be part of its letter, and in this file it's a character of its own." if apart else
+                    "Accents are fine.")),
+            next_step=(f"rename {'it' if one else 'them'} in the data file, for example "
+                       f"{other if KEPT_BY_R.fullmatch(other) else f'x_{other}'!r}, and in each engine's config "
+                       "(rapid-mmm init with --force writes them again). Then fit every engine on that file: models "
+                       "are compared only when they read the same one. Nothing was fitted."))
+
+
 def fit(config: dict, model_dir: str | Path, multipliers=DEFAULT_MULTIPLIERS,
         outcome: str = "revenue", rscript: str | None = None,
         python: str | None = None) -> tuple[dict, dict, dict]:
     """Run Robyn on the config. Returns (raw, job, extras); everything is
     also saved in ``model_dir`` so rapid-mmm-export-robyn can redo the export."""
     one_column_each(config.get("channel_columns") or {})
+    cols = [config["date_column"], config["target_column"], *config["channel_columns"],
+            *(config.get("control_columns") or [])]
+    names_r_keeps(cols)
     model_dir = Path(model_dir)
     model_dir.mkdir(parents=True, exist_ok=True)
     rows, notes = read_national(config)
     job, extras = build_job(config, rows, model_dir, multipliers, outcome, python)
-    cols = [config["date_column"], config["target_column"], *config["channel_columns"],
-            *(config.get("control_columns") or [])]
     with open_text(model_dir / "robyn_input.csv") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(cols)
@@ -948,6 +977,7 @@ def main_fit(argv: list[str] | None = None) -> None:
     from .checkout import require_checkout
     require_checkout(args.config)
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    args.currency = currencies.for_command(args, config)
     checked = data_check.for_command(args, config, "robyn", "rapid-mmm-fit-robyn")
     config, registry_cal = pull_for_fit("robyn", config, Path(args.config), Path(args.out))
     for note in registry_cal["notes"]:
@@ -974,8 +1004,11 @@ def main_export(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(
         description="Export a Robyn fit saved by rapid-mmm-fit-robyn (no R needed).")
     p.add_argument("--model", required=True, help="the model folder rapid-mmm-fit-robyn wrote")
+    p.add_argument("--config", help="the fit's JSON config, for its currency")
     _common_args(p)
     args = p.parse_args(argv)
+    config = json.loads(Path(args.config).read_text(encoding="utf-8")) if args.config else {}
+    args.currency = currencies.for_command(args, config, undone="Nothing was written.")
     raw, job, extras = load_saved(args.model)
     from .export_common import carry_forward, read_info, restored_on_failure, same_fit_file
     previous = read_info(args.out)

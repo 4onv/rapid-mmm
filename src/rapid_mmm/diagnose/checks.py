@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .. import competitors, data_file
+from .. import competitors, currencies, data_file, missing_weeks, regions
 from ..errors import UserValueError
 from ..knowledge import signals
 from . import anomalies, contents, count, panel, questionnaire, readout
@@ -88,6 +88,10 @@ class Panel:
     no_spend: list[str] = field(default_factory=list)
     # what every engine refuses the file for (data_file), with the row
     problems: list[UserValueError] = field(default_factory=list)
+    # the file's rows as they are written: NA and an empty cell are both missing in df
+    written: list[dict[str, str]] = field(default_factory=list)
+    # field of the config -> the regions it names that the data don't have, in words
+    not_regions: dict[str, str] = field(default_factory=dict)
     # "money" or "count" where a Meridian config's kpi_type says it
     kpi_kind: str | None = None
 
@@ -168,6 +172,13 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
     groups = spend_columns(cfg)
     controls = list(cfg.get("control_columns") or [])
     geo = table.region
+    # An engine's own name for data with one region or none is no mistake. On
+    # national data Robyn takes a lift test that names its region, and its
+    # config looks like hb's, so those tests are left to each engine's fit.
+    meridian = "coord_to_columns" in cfg
+    not_regions = regions.not_in_data(
+        cfg if geo or meridian else {**cfg, "calibration": None}, table.regions,
+        ["national_geo"] if meridian and len(table.regions) < 2 else [] if meridian or geo else ["national"])
     if not geo:                             # refused before 0.12.3
         geo = NATIONAL
         df[geo] = "national"
@@ -186,19 +197,19 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
                              geos=[str(g) for g in df[geo]])
     if readiness and not rpath.exists():
         rd.problems.append(f"the readiness file {rpath.as_posix()} doesn't exist")
-    cfg_currency = currency or cfg.get("currency") or diag.get("currency")
-    if cfg_currency and rd.currency and rd.currency != cfg_currency:
-        rd.problems.append(f"kpi: the questionnaire's currency is {rd.currency}, but the config's is {cfg_currency}")
+    cfg_currency, answered = currencies.code(currency) or currencies.of_config(cfg), currencies.code(rd.currency)
+    if cfg_currency and answered and answered != cfg_currency:
+        rd.problems.append(f"kpi: the questionnaire's currency is {answered}, but the config's is {cfg_currency}")
     merge = lambda a, b: list(dict.fromkeys(list(a) + list(b)))  # noqa: E731
     base_drivers = list(diag.get("drivers") or controls)
     declared = {"control_columns": controls, **{f"diagnosis.{k}": list(diag.get(k) or [])
                                                 for k in ("drivers", "mediators", "monthly")}}
     absent = {k: [c for c in v if c not in df.columns] for k, v in declared.items()}
     return Panel(not_columns={k: v for k, v in absent.items() if v}, no_spend=no_spend, problems=table.problems,
-                 kpi_kind=kpi_kind,
+                 written=table.rows, not_regions=not_regions, kpi_kind=kpi_kind,
                  df=df, date=cfg["date_column"], geo=geo, outcome=cfg["target_column"],
                  channels=list(groups), controls=controls, members={k: list(v) for k, v in groups.items()}, own=own,
-                 currency=cfg_currency or rd.currency,
+                 currency=cfg_currency or answered or None,
                  drivers=merge(base_drivers, rd.drivers),
                  declared_drivers=merge(diag.get("drivers") or [], rd.drivers),
                  mediators=merge(diag.get("mediators") or [], rd.mediators),
@@ -209,17 +220,101 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
 
 # ------------------------------------------------------------- 1. structure
 
+def _cadence(p: Panel, d: pd.Series, steps: list[int]) -> dict:
+    """The weeks missing everywhere, or the week dated on another day, in the
+    words a fit refuses the file with."""
+    if steps == [7]:
+        return _c("structure.cadence", "pass", "Every date is a week apart.")
+    d = d.dropna()
+    days = [x.date() for x in d]
+    odd = data_file.odd_day(days) if days else None
+    if odd:
+        i, near = odd
+        row = int(d.index[i]) + 2
+        said, write = data_file.odd_day_said(days[i], near, row)
+        return _c("structure.cadence", "block", f"{said} {_sentence(write)}",
+                  steps=steps[:10], date=str(days[i]), row=row, write=str(near))
+    breaks = missing_weeks.gaps(map(str, days))
+    if breaks:
+        lost = missing_weeks.weeks_in(breaks)
+        return _c("structure.cadence", "block", missing_weeks.said_everywhere(breaks, not p.national),
+                  steps=steps[:10], weeks_missing=len(lost), missing_dates=lost[:20], first_gap=list(breaks[0][:2]))
+    return _c("structure.cadence", "block",
+              f"Dates are not weekly: steps between dates of {steps[:5]} days. Every engine "
+              f"needs one row per {'week' if p.national else 'geo per week'}.", steps=steps[:10])
+
+
+def _gaps(p: Panel, d: pd.Series, steps: list[int], misdated: bool) -> dict:
+    """The weeks some regions have and others don't. A week missing from
+    every region, or from national data, is ``_cadence``'s to name.
+    ``misdated``: it names a week dated on another day. The other regions
+    then seem to lack that date, and nobody should add a row for it."""
+    if p.national:
+        return (_c("structure.gaps", "pass", "Every week is there.") if steps == [7] else
+                _c("structure.gaps", "not applicable", "Fix the dates first (structure.cadence)."))
+    weeks, named = d.dt.strftime("%Y-%m-%d"), p.df[p.geo].notna()
+    rows = list(zip(p.df.loc[named, p.geo].astype(str), weeks[named]))
+    lost = missing_weeks.by_region(rows)
+    if not lost:
+        return _c("structure.gaps", "pass", "Every region has the same weeks.")
+    twice = missing_weeks.spelled_twice({g for g, _ in rows})
+    if twice:                   # the weeks are there, under the region's other spelling
+        return _c("structure.gaps", "block", _sentence(twice))
+    opened = missing_weeks.first_weeks(lost, sorted({w for _, w in rows}))
+    said = (missing_weeks.said_by_region(lost),
+            "Correct the date above first: these may go with it." if misdated else "",
+            missing_weeks.opened_late(opened))
+    return _c("structure.gaps", "block", " ".join(_sentence(s) for s in said if s),
+              missing_weeks={g: len(gone) for g, gone in lost.items()},
+              missing_dates={g: gone[:3] for g, gone in lost.items()}, first_weeks=opened)
+
+
+def _sentence(text: str) -> str:
+    return text[0].upper() + text[1:]
+
+
+def _bad_cells(p: Panel) -> list[dict]:
+    """The first cell of each kind that a fit can't use, in each column the
+    model reads: as it is written, with its row and how many rows are like it."""
+    spend = [m for c in p.channels for m in p.members.get(c) or [c]]
+    cells: dict[tuple[str, str], dict] = {}
+    for column in dict.fromkeys([p.outcome, *spend, *p.controls]):
+        if column not in p.df.columns:
+            continue
+        figures = p.own.get(column, p.df[column])
+        bad = figures.isna()
+        if column == p.outcome or column in spend:
+            bad |= figures <= 0 if column == p.outcome else figures < 0
+        for i in np.flatnonzero(bad):
+            x, text = figures.iloc[i], p.written[i][column].strip() if p.written else ""
+            problem = ("na" if text else "empty") if pd.isna(x) else "negative" if x < 0 else "zero"
+            cell = cells.setdefault((column, problem), {
+                "column": column, "problem": problem, "row": int(p.df.index[i]) + 2, "rows": 0,
+                "value": text or (None if pd.isna(x) else f"{x:,.10g}")})
+            cell["rows"] += 1
+    return sorted(cells.values(), key=lambda c: c["row"])
+
+
+def region_names(p: Panel) -> list[dict]:
+    """A fit config that names a region the data don't have (issue 116), so
+    that it is found before a fit refuses it. Apart from ``structure``, which
+    runs before every fit: there the engine says it, with its own names for
+    national data."""
+    if not p.not_regions:
+        return []
+    fix = ("Spell each region exactly as the file does, zeros and capitals included, or remove it." if p.geo != NATIONAL
+           else "The config reads this file as national data: name its region column in the config, or remove the region.")
+    said = "; ".join(f"{name} names a region not in the data: {words}" for name, words in p.not_regions.items())
+    return [_c("structure.region_names", "block", f"In the config, {said}. {fix}", not_regions=p.not_regions)]
+
+
 def structure(p: Panel) -> list[dict]:
     df, out = p.df, []
     d = pd.to_datetime(df[p.date])
     dates = sorted(d.unique())
     steps = sorted({int(x) for x in np.diff(np.array(dates, dtype="datetime64[D]")).astype(int)})
-    if steps == [7]:
-        out.append(_c("structure.cadence", "pass", "Every date is a week apart."))
-    else:
-        out.append(_c("structure.cadence", "block",
-                      f"Dates are not weekly: steps between dates of {steps[:5]} days. Every engine "
-                      f"needs one row per {'week' if p.national else 'geo per week'}.", steps=steps[:10]))
+    cadence = _cadence(p, d, steps)
+    out.append(cadence)
     # Names the config declares that aren't columns (v0.12): a misspelled
     # driver was dropped and the checks that use it passed without it.
     if p.not_columns:
@@ -297,23 +392,7 @@ def structure(p: Panel) -> list[dict]:
     else:
         out.append(_c("structure.duplicates", "pass", "No repeated geo-weeks."))
 
-    have = df.groupby(p.geo)[p.date].nunique()
-    missing = {g: int(n - k) for g, k in have.items() if k < n}
-    if p.national:          # no other region has the week, so look for it in the calendar
-        if any(s % 7 for s in steps):
-            out.append(_c("structure.gaps", "not applicable", "Fix the dates first (structure.cadence)."))
-        else:
-            every = pd.date_range(dates[0], dates[-1], freq="7D")
-            lost = [str(x.date()) for x in every.difference(pd.DatetimeIndex(dates))]
-            out.append(_c("structure.gaps", "block", f"{count(len(lost), 'missing week')}, e.g. "
-                          f"{', '.join(lost[:3])}: every week needs a row.", missing_dates=lost) if lost
-                       else _c("structure.gaps", "pass", "Every week is there."))
-    elif missing:
-        out.append(_c("structure.gaps", "block",
-                      f"{count(sum(missing.values()), 'missing geo-week')} in {count(len(missing), 'geo')}: every geo "
-                      "needs every week.", missing_weeks=missing))
-    else:
-        out.append(_c("structure.gaps", "pass", "Every geo has every week."))
+    out.append(_gaps(p, d, steps, misdated="date" in cadence["details"]))
 
     used = [p.outcome] + p.channels + p.controls
     nan = {c: int(df[c].isna().sum()) for c in used if c in df.columns and df[c].isna().any()}
@@ -342,7 +421,11 @@ def structure(p: Panel) -> list[dict]:
                 ([f"negative spend in {', '.join(_where(c, k, below_in.get(c)) for c, k in neg.items())}"] if neg else []) + \
                 ([f"negative {p.outcome} in {count(neg_y, 'row')}"] if neg_y else []) + \
                 ([f"{p.outcome} of zero in {count(bad_y - neg_y, 'row')}"] if bad_y > neg_y else [])
-        out.append(_c("structure.values", "block", "Bad values: " + "; ".join(parts) + ".",
+        said, cells, by_row = "Bad values: " + "; ".join(parts) + ".", _bad_cells(p), {}
+        for c in cells:
+            by_row.setdefault(c["row"], []).append(f"{c['column']}: {c['value'] or 'empty'}")
+        where = missing_weeks.some(f"row {row} ({missing_weeks.some(these)})" for row, these in by_row.items())
+        out.append(_c("structure.values", "block", f"{said} See {where}.", without_figures=said, cells=cells,
                       empty=nan, empty_columns=parts_of, negative_spend=neg,
                       outcome=p.outcome, outcome_not_positive=bad_y, outcome_negative=neg_y, rows=len(df)))
     else:

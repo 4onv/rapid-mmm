@@ -12,6 +12,7 @@ point is that every piece runs and agrees with Robyn's own numbers.
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,22 @@ def fitted(tmp_path_factory):
     export = rx.extract(raw, job, extras, currency="USD", model_name="tiny-robyn-fit")
     out = write_export(export, tmp / "export")
     return raw, job, extras, export, out
+
+
+def test_the_rule_on_column_names_is_rs_own(tmp_path):
+    """Robyn can't find a column whose name R changes on the way in."""
+    try:
+        rscript = rx.find_rscript()
+    except rx.RobynNotAvailable as e:
+        pytest.skip(str(e))
+    names = ["tv_spend", "Dépenses_TV", "Période2", "prix.moyen", ".tv", "Dépenses TV", "Chiffre_d'affaires", "TV-spend",
+             "R&D", "30s_tv", "_tv", ".5tv", "prix_m²"]
+    (tmp_path / "names.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+    (tmp_path / "names.R").write_text("x <- readLines('names.txt', encoding = 'UTF-8')\ncat(make.names(x) == x)\n",
+                                      encoding="utf-8")
+    said = subprocess.run([rscript, "--vanilla", "names.R"], cwd=tmp_path, capture_output=True, text=True, check=True).stdout
+    assert [s == "TRUE" for s in said.split()] == [bool(rx.KEPT_BY_R.fullmatch(n)) for n in names]
+    assert said.split() == ["TRUE"] * 5 + ["FALSE"] * 8
 
 
 def test_export_loads_with_model_selection_spread(fitted):

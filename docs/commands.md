@@ -208,6 +208,7 @@ generator only: it fits nothing, and nothing is translated at fit time.
 | `--controls` | control columns (promotions, price, holidays) |
 | `--population` | each region's population, for Meridian |
 | `--kpi-type` | whether the outcome is money (`revenue`) or a count such as orders (`non-revenue`). Without it, `init` reads it from the column's name and says how; a name that doesn't tell (`sales`) is read as money. For a count, the printed fit commands add `--outcome kpi`, the name Meridian gives it, so the four models can be compared |
+| `--currency` | the currency of the amounts, by its three-letter code: `EUR`. It goes in all four configs, so every fit, export and report uses it. Without it, a report can't tell which currency your amounts are in |
 | `--out` | the folder to write to (default: `rapid-mmm-models` in this folder) |
 | `--force` | replace or remove every file an earlier `init` wrote there |
 | `--lang` | the language of the reports and dashboards built from here: `en` or `fr`. It goes in `workspace.json`, which keeps whatever else it holds |
@@ -216,6 +217,11 @@ Without `--date`, `--outcome` and `--channels`, in a terminal, it lists
 the file's columns and asks for each role, offering its guess (Enter
 takes it), then for the language (Enter for English). Started by another
 program, it says which flags to give.
+
+It guesses from common names in English and in French, with or without accents
+and capitals: `Semaine`, `Région`, `Chiffre d'affaires`, `Dépenses TV` (channel
+`TV`). `Dépenses concurrents` is offered as a control. A name it doesn't know
+gets no guess.
 
 A column whose name says it is a competitor's (`competitor_a_spend`,
 `comp_tv_spend`, `rival_spend`) is offered as a control, never as your own
@@ -283,7 +289,9 @@ rapid-mmm-models/
   should.
 - **models.json** lists the four export folders (`meridian`, `pymc`,
   `robyn`, `hb`) and keeps every entry it already has. Set
-  `MMM_DATA_DIR` to the folder once the fits are exported there.
+  `MMM_DATA_DIR` to the folder once a first fit is exported there. The
+  engines you haven't fitted yet are named, each with its fit command, and
+  don't stop the others.
 
 It refuses, writing nothing: a column that isn't in the file, one column
 in two roles, two channels with one name, a channel with a control's name,
@@ -432,6 +440,12 @@ when the verdict is "not ready" and 0 otherwise, so a script can stop
 before a fit. That differs from `rapid-mmm-diagnose`, which exits 0 on
 every verdict.
 
+A problem with the file's weeks or cells is described as a fit would: the
+region and the weeks missing from it, or the row and column of a bad value. A
+region that the config names and the file doesn't have is "not ready" too,
+since every fit refuses it ([which settings are
+read](data_requirements.md#shape-one-row-per-geo-per-week)).
+
 If the config's data file is no longer where the config says (`init`
 writes the CSV's full path, and files move), check says so, with the
 path, before it reads anything.
@@ -514,6 +528,10 @@ exit status is 0 whatever the verdict.
 with `models.json`, a `models.json` file, or `name=folder` pairs. Without
 it: `MMM_MODELS`, then `MMM_DATA_DIR`, then the bundled sample.
 
+An engine that `init` set up and you haven't fitted yet doesn't stop the
+others: health ends with its name and its fit command. With none fitted, it
+stops and gives a command to start with.
+
 ## report
 
 ```powershell
@@ -592,7 +610,9 @@ The static dashboard, one page that opens from disk with no server:
 `--out`, default `site`; `--title`; `--link TEXT HREF`; `--lang`, the
 language the page opens in; `--langs`, the ones its menu offers, default
 all). Without a source
-it builds the bundled sample's page (about half a minute).
+it builds the bundled sample's page (about half a minute). It shows the
+models fitted so far, and ends with the name and the fit command of each one
+that isn't fitted yet.
 [dashboard.md](dashboard.md) describes the page.
 
 ## schedule

@@ -4,7 +4,7 @@ The loader checked that every region has every date in the file, not that
 the dates are a week apart. With four weeks missing for every region the
 design tools read 100 rows as 100 consecutive weeks and said nothing: the
 TV go-dark showed 95% assurance where the full history gives 80%. The data
-check blocks the same file ("Dates are not weekly").
+check blocks the same file ("4 weeks missing from every region").
 """
 
 from __future__ import annotations

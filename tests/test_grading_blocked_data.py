@@ -91,6 +91,18 @@ def test_a_week_that_dwarfs_the_others_is_named_without_its_figure(tmp_path, mon
         assert [piece.found for piece, _ in answers.parse_matched("data", reason)] == ["data_failed"]
 
 
+def test_a_region_misspelled_in_the_config_changes_no_grade(tmp_path):
+    """It blocks the check (issue 116), and the report would tell the client
+    that the data failed one."""
+    path = diagnosis_config(tmp_path, C / "weekly.csv")
+    before = grading.grade_dataset(path, models())
+    cfg = json.loads(path.read_text(encoding="utf-8")) | {"exclude_geo_weeks": [["no_such_region", "2024-07-01"]]}
+    path.write_text(json.dumps(cfg), encoding="utf-8")
+    after = grading.grade_dataset(path, models())
+    assert "data_blocked" not in after and after["headline"] == before["headline"]
+    assert after["models"] == before["models"]
+
+
 def test_the_cap_reaches_the_grade_whatever_the_components_say():
     g = grades.grade_channel({k: "A" for k in ("convergence", "identifiability", "agreement",
                                                "experiment", "kb")},

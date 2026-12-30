@@ -155,6 +155,52 @@ have the details. All data in the repo is synthetic.
   again.
 - **A French dashboard with a no-media forecast showed its comparison summary
   in English**, because the forecast's sentence had no translation.
+- **A report shows the currency your fit config names**
+  ([issue 144](https://github.com/dataloton/rapid-mmm/issues/144)). From 0.10.0
+  the data check asked for `currency` in the config, but a fit wrote only
+  `--currency` into its export. So a business in euros that named it in the
+  config got a client report in dollars. This affects client reports from
+  0.11.0 to 0.12.3. The amounts were right; the symbol wasn't.
+  - Every fit, the ARIMA benchmark and every export now use the config's
+    currency. `--currency` is for a config that names none. If both are given
+    and differ, the command stops before it fits or writes anything.
+    `rapid-mmm schedule add` stops when a config differs from its last export or
+    from `--fit-args`.
+  - `rapid-mmm init --currency EUR` writes the currency in all four configs.
+  - `rapid-mmm-export-hb` and `rapid-mmm-export-robyn` take `--config`, as the
+    other two did.
+  - An export that replaces one from the same fit keeps its currency, where it
+    used to lose it. If it can't tell that the fit is the same, it says that the
+    currency wasn't kept.
+
+  If your amounts aren't in dollars, export every model of a report again, with
+  `--config` and its fit config. They don't need a new fit. If the fit had an
+  `--outcome` or a `--model-name`, give the same ones: without them the export
+  says `revenue` and the engine's own name, and a model of orders is then read
+  as one of money.
+- **Health, the dashboard and AI apps work before every engine is fitted**
+  ([issue 146](https://github.com/dataloton/rapid-mmm/issues/146)). `init` lists
+  four engines in `models.json`, and all three stopped at the first one with no
+  fit, even when others had one. They now read the models that are fitted and
+  name the others, each with its fit command. With none fitted they still stop,
+  and give a command to start with.
+- **A gap in the weeks is one finding, and it names the weeks**
+  ([issue 147](https://github.com/dataloton/rapid-mmm/issues/147)). When a week
+  was missing from every region, the data check also said "Every geo has every
+  week". On national data it counted the gap twice. The weeks missing from
+  every region are now one finding, and the weeks that only some regions lack
+  are another.
+- **`rapid-mmm check` stops on a region the file doesn't have**
+  ([issue 116](https://github.com/dataloton/rapid-mmm/issues/116)). A misspelled
+  region in `exclude_geo_weeks`, `event_geo_weeks` or a test showed up only when
+  the fit refused it. The check now says "not ready" and names it. The grades
+  don't change, since nothing is wrong with the data.
+- **A Robyn fit stops before R starts on a column name Robyn can't use,** such
+  as `Dépenses TV` or `Chiffre d'affaires`. It takes only letters (accents are
+  fine), digits, dots and underscores, with a letter first. A space used to end
+  in an R error. An apostrophe or a hyphen ended in one that blamed the dates,
+  or said that the column wasn't in the data. The message now names the column
+  and suggests a name that works.
 
 ### Added
 
@@ -170,6 +216,11 @@ have the details. All data in the repo is synthetic.
   A fit prints the first of these too and goes on, and a scheduled refresh
   writes it to its `summary.txt`. [The rules](docs/data_requirements.md), and
   [what they can miss](docs/commands.md#what-the-check-can-miss).
+- **`rapid-mmm init` knows common French column names,** such as `Semaine`,
+  `Région`, `Chiffre d'affaires` and `Dépenses TV`, and names that last channel
+  `TV`. If you set up such a file before, run `init` with
+  `--channels "Dépenses TV=Dépenses TV"` to keep the name your tests and earlier
+  fits use.
 
 ### Changed
 
@@ -187,6 +238,9 @@ have the details. All data in the repo is synthetic.
   says how to set it up again with a reason.
 - **Empty and negative values are counted in rows.** "TV (3: 2 in column tv_a,
   2 in column tv_b)" now reads "TV (2 rows in column tv_a, 2 in column tv_b)".
+- **The data check says where a problem is,** as a fit already did: the region
+  and the date of a missing week, the row of a week dated on another day, and the
+  row and column of an empty or negative value.
 - **`--strict-data`** is no longer needed to stop a fit. It still writes the
   whole check to `diagnosis.json`.
 - **The ARIMA benchmark runs on a config with no holdout,** as `init` writes

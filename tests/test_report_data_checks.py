@@ -92,7 +92,7 @@ def test_weekly_data_the_data_check_blocks_are_refused_with_the_findings(messy, 
         rdata.load(a_run(tmp_path, csv, {k: csv for k in MODELS}))
     text = three_parts(e)
     assert "fails the data check" in text
-    expected = {"duplicate_dates": "repeated geo-week", "missing_weeks": "Dates are not weekly",
+    expected = {"duplicate_dates": "repeated geo-week", "missing_weeks": "4 weeks missing from every region (",
                 "short_history": "12 weeks of history"}[name]
     assert expected in text
 

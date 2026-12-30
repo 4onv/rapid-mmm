@@ -6,11 +6,13 @@ import csv
 import datetime
 import json
 import math
+import unicodedata
 from pathlib import Path
 
 import pytest
 
 from rapid_mmm import robyn_export as rx
+from rapid_mmm.errors import UserValueError
 from rapid_mmm.export_common import write_export
 from rapid_mmm.results import MMMResults
 
@@ -166,6 +168,49 @@ def test_r_errors_become_clear_errors(monkeypatch, tmp_path):
     Done.returncode, Done.stderr = 1, "Error in robyn_run: something broke\n"
     with pytest.raises(RuntimeError, match="something broke"):
         rx.run_robyn(job)
+
+
+def with_names(config: dict, names: dict[str, str]) -> dict:
+    """``config`` with some columns under another name, in its file too."""
+    def new(column):
+        return names.get(column, column)
+    path = Path(config["csv_path"])
+    head, rest = path.read_text(encoding="utf-8").split("\n", 1)
+    path.write_text(",".join(map(new, head.split(","))) + "\n" + rest, encoding="utf-8")
+    return config | {"date_column": new(config["date_column"]), "target_column": new(config["target_column"]),
+                     "geo_column": new(config["geo_column"]), "control_columns": list(map(new, config["control_columns"])),
+                     "channel_columns": {new(c): name for c, name in config["channel_columns"].items()}}
+
+
+@pytest.mark.parametrize("names, example", [
+    ({"week": "Début de semaine"}, "Début_de_semaine"), ({"revenue": "Chiffre d'affaires"}, "Chiffre_d_affaires"),
+    ({"tv_spend": "Dépenses TV"}, "Dépenses_TV"), ({"tv_spend": "TV-spend"}, "TV_spend"),
+    ({"tv_spend": "30s TV"}, "x_30s_TV"), ({"tv_spend": "_TV"}, "TV"), ({"tv_spend": ".5_TV"}, "x_5_TV"),
+    ({"price_index": "Prix (€)"}, "Prix"), ({"price_index": "prix_m²"}, "prix_m"),
+    ({"tv_spend": "Dépenses TV", "price_index": "Prix moyen"}, "Dépenses_TV"),
+    ({"tv_spend": unicodedata.normalize("NFD", "Dépenses_Télé")}, "Depenses_Tele")])    # looks like a name that is fine
+def test_a_column_name_robyn_cant_use_stops_before_r_starts(config, tmp_path, monkeypatch, names, example):
+    monkeypatch.setattr(rx, "run_robyn", lambda *a: pytest.fail("R was started"))
+    with pytest.raises(UserValueError) as e:
+        rx.fit(with_names(config, names), tmp_path / "model")
+    said = ", ".join(map(repr, names.values()))
+    assert e.value.what == f"Robyn can't use the column name{'s' if len(names) > 1 else ''} {said}."
+    apart = unicodedata.normalize("NFC", said) != said
+    assert ("Accents are fine." in e.value.why, "a character of its own" in e.value.why) == (not apart, apart)
+    assert f"for example {example!r}, " in e.value.next_step and e.value.next_step.endswith("Nothing was fitted.")
+    assert rx.KEPT_BY_R.fullmatch(example) and not (tmp_path / "model").exists()
+
+
+def test_the_other_names_reach_robyn_as_they_are(config, tmp_path, monkeypatch):
+    """Accents, digits and dots are fine. The region column can have any name: R never reads it."""
+    monkeypatch.setattr(rx, "run_robyn", lambda job, rscript: {})
+    names = {"week": "Période", "region": "Nom d'une région", "revenue": "Ventes_réalisées", "price_index": "prix.moyen",
+             "tv_spend": "Dépenses_Télé", "social_spend": "Réseaux2"}
+    _, job, _ = rx.fit(with_names(config, names), tmp_path / "model")
+    with open(job["data_csv"], newline="", encoding="utf-8") as f:
+        sent = next(csv.reader(f))
+    assert sorted(sent) == sorted([*(n for c, n in names.items() if c != "region"), "search_spend"])
+    assert [job["date_var"], job["dep_var"], *job["media"], *job["context_vars"]] == sent
 
 
 def test_the_r_script_checks_robyns_api():

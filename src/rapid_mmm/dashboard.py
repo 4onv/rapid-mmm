@@ -106,6 +106,14 @@ def source_folders(source: str | None) -> tuple[Path, dict]:
            {"MMM_DATA_DIR": source} if Path(source).is_dir() else {"MMM_MODELS": source})
     return workspace_dir(env), model_folders(env)
 
+
+def left_off(sources: list[str | None]) -> list[str]:
+    """A line for the terminal per model these sources list that isn't
+    fitted yet, so isn't on the page."""
+    from .models import left_out, unfitted
+    return list(dict.fromkeys(line for s in sources for line in left_out(unfitted(source_folders(s)[1]))))
+
+
 # How names that are usually written in lower case in exports are shown.
 KNOWN_LABELS = {
     "meridian": "Meridian", "pymc": "PyMC", "pymc-marketing": "PyMC-Marketing",
@@ -1369,6 +1377,8 @@ def main(argv: list[str] | None = None) -> None:
                  [tuple(d) for d in args.dataset] if args.dataset else None, run=args.run,
                  links=[tuple(x) for x in args.link] if args.link else None, lang=args.lang, langs=args.langs)
     print(f"Wrote {page}")
+    for line in left_off([] if args.run else [d[2] for d in args.dataset] if args.dataset else [args.models]):
+        print(f"Left out: {line}")
 
 
 __all__ = ["build", "build_payload", "render", "money", "label", "model_folders"]

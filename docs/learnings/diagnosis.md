@@ -498,3 +498,27 @@ every reader took it. It made one week 94% of the social spend in its region.
 
 Tests: `tests/test_diagnose_contents.py`, `tests/test_damaged_files.py`,
 `tests/test_report_data_checks.py`, `tests/test_grading_blocked_data.py`.
+
+## A mistake in the config isn't one in the data
+
+*2026-12-29, v0.12.4.* `rapid-mmm check` now stops on a region that the
+config names and the file doesn't have, as every fit does. As an ordinary
+blocking finding, it would also have:
+
+- **capped every grade at D.** `grade_models` takes a blocking finding to mean
+  that the data can't be trusted. Here the data are sound and a name is wrong,
+  so grading leaves out `structure.region_names`;
+- **hidden the other findings.** The check stops looking once the file's
+  structure is broken. A wrong name in the config doesn't break it, so the
+  other checks still run.
+
+Before adding a finding, list everything that reads the verdict: `init`,
+`check`, every fit, the report and the grades.
+
+Two checks can also look at one gap. With a week missing from every region,
+`structure.cadence` blocked while `structure.gaps` passed with "Every geo has
+every week", which held only for the weeks in the file. Each gap now belongs to
+one check, and the line for a passed check says what was compared.
+
+Tests: `tests/test_missing_weeks.py`, `tests/test_na_region.py`,
+`tests/test_grading_blocked_data.py`.

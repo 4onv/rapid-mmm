@@ -48,9 +48,10 @@ def test_a_revenue_test_doesnt_calibrate_an_orders_model(workspace):  # noqa: F8
     assert "names no outcome" in note(rec, "c-tv-search-factorial")
 
 
-def test_a_test_in_another_currency_isnt_used(workspace):  # noqa: F811
+@pytest.mark.parametrize("named", [{"currency": "usd"}, {"diagnosis": {"currency": "usd"}}])
+def test_a_test_in_another_currency_isnt_used(workspace, named):  # noqa: F811
     put(workspace, currency="EUR")
-    _, rec = _pull("hb", workspace, **REVENUE, currency="usd")
+    _, rec = _pull("hb", workspace, **REVENUE, **named)
     assert "other" not in ids(rec) and "EUR" in note(rec) and "not used" in note(rec)
     assert "c-tv-go-dark" in ids(rec)                       # USD, whatever the case
 

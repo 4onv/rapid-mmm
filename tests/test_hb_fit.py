@@ -195,6 +195,24 @@ def test_period_weeks_is_the_weeks_the_totals_cover_with_a_holdout(tmp_path):
     assert info["period_weeks"] == 20
 
 
+def test_a_config_in_euros_gives_exports_in_euros(tmp_path, monkeypatch):
+    """The commands themselves, from the fit to a later export of the model
+    it saved. Until 0.12.4 only --currency was read (issue 144)."""
+    import json
+
+    monkeypatch.setenv("MMM_RUNS", "off")
+    monkeypatch.setattr("rapid_mmm.checkout.require_checkout", lambda *a: None)
+    ds = gen.simulate(gen.RECOVERY_SEEDS["synergy"], n_geos=3)
+    cfg = gen.write_dataset(ds, tmp_path / "data", sampling={
+        "chains": 1, "draws": 50, "tune": 50, "seed": 3, "cores": 1})
+    path = tmp_path / "data" / "hb_config.json"
+    path.write_text(json.dumps({**cfg, "currency": "EUR"}), encoding="utf-8")
+    hb_export.main_fit(["--config", str(path), "--out", str(tmp_path / "hb")])
+    hb_export.main_export(["--model", str(tmp_path / "hb" / "hb_model"), "--out", str(tmp_path / "again")])
+    for out in ("hb", "again"):
+        assert MMMResults.load(tmp_path / out).currency == "EUR", out
+
+
 def test_no_holdout_leakage(tmp_path):
     """Changing the held-out weeks' outcomes must not change the model's
     predictions for them: the holdout stays out of everything the fit sees.

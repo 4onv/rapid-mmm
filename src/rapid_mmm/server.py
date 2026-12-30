@@ -96,11 +96,17 @@ def list_models() -> list[dict]:
     listed, but not usable with channel, scenario or optimiser tools and
     never part of compare_models' verdicts. The first MMM is the default for
     every tool that takes `model`. With the bundled sample, the first entry
-    carries `sample_note`: what the sample is and how far to trust it."""
-    out = get_models().describe()
+    carries `sample_note`: what the sample is and how far to trust it. When
+    some engines are set up and not fitted yet, the first entry carries
+    `not_fitted`: each one's name and fit command. The server reads the
+    models when it starts, so a later fit shows after a restart."""
+    models = get_models()
+    out = models.describe()
     note = _default_sample_note()
     if note and out:
         out[0] = {"sample_note": note, **out[0]}
+    if models.unfitted:
+        out[0] = {"not_fitted": models.unfitted, **out[0]}
     return out
 
 

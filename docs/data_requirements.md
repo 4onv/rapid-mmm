@@ -20,11 +20,18 @@ Every weekly file has the same two key columns:
 
 **What `diagnose_data` checks** (`structure.*`):
 
-- Dates are exactly 7 days apart (`structure.cadence`).
-- Every geo has every week (`structure.gaps`).
+- Dates are exactly 7 days apart (`structure.cadence`). This names the weeks
+  missing from every region, and a week dated on another weekday than the rest.
+- Every region has the same weeks (`structure.gaps`). This names the weeks that
+  some regions have and others don't.
 - No geo-week appears twice (`structure.duplicates`).
 - There are no empty cells in the columns used, no negative spend, and the
   outcome is above zero (`structure.values`).
+- The config names no region that the file doesn't have
+  (`structure.region_names`), in `exclude_geo_weeks`, `event_geo_weeks` or a
+  test in `calibration`, `roas_calibration`, `synergy_calibration` or
+  `experiment_calibration`. On national data a test may name its region, so hb's,
+  PyMC-Marketing's and Robyn's tests are left to the fit.
 
 Any of these **blocks** the fit.
 

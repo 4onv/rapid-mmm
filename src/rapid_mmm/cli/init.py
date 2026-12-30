@@ -50,12 +50,14 @@ import csv
 import io
 import json
 import os
+import re
 import sys
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from .. import column_hints, competitors, data_file, derived_data, errors, number_columns, outcomes
+from .. import column_hints, competitors, currencies, data_file, derived_data, errors, number_columns, outcomes
 from ..errors import UserFileNotFoundError, UserValueError
 from ..i18n import LANGUAGES, resolve
 from ..textfiles import write_text
@@ -66,6 +68,7 @@ DEFAULT_OUT = "rapid-mmm-models"
 POPULATION = {"kind": "add_constant_column", "column": "population", "value": 1}
 UNMARK = {"kind": "remove_byte_order_mark"}
 MARK = b"\xef\xbb\xbf"
+CANT_RUN = "  (can't run on this computer: rapid-mmm doctor says why)"
 SCRIPT = "rapid-mmm init"                 # how init's own derivation notes are told from others
 ENGINES_DOC = f"{errors.DOCS}/engines.md#all-four-engines-in-one-comparison-step-by-step"
 GUESSES = {
@@ -75,6 +78,19 @@ GUESSES = {
     "population": ("population", "pop", "people"),
 }
 SPEND_ENDINGS = ("_spend", "_cost", "_spent")
+# The same in French, as `_plain` writes a name. Looked for after the English ones.
+FRENCH_MONEY = ("chiffre d affaires", "chiffre affaires", "ca", "ca ht", "ca ttc")
+FRENCH = {
+    "date": ("semaine", "debut de semaine", "debut semaine", "periode", "jour"),
+    "outcome": (*FRENCH_MONEY, "ventes"),
+    "geo": ("region", "marche", "province", "departement", "pays"),
+    "population": ("habitants",),
+}
+FRENCH_SPEND = {"depense", "depenses", "cout", "couts", "investissement", "investissements"}
+# After one of those words: a rate ("Coût par clic") or a cost that isn't media ("Coût des ventes").
+NO_CHANNEL = {"par", "pour", "de", "des", "du", "d", "en", "moyen", "unitaire"}
+FRENCH_TOTAL = {"total", "totale", "totales", "totaux"}          # anywhere in it: "Dépenses média totales"
+FRENCH_COMPETITOR = {"concurrent", "concurrents", "concurrence"}
 
 
 # ---------------------------------------------------------------- the CSV
@@ -116,22 +132,49 @@ def ask(question: str) -> str:
     return input(question).strip()
 
 
+def _plain(name: str) -> str:
+    """A name without accents, capitals or punctuation: Chiffre d'affaires -> chiffre d affaires."""
+    letters = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    return " ".join(re.findall(r"[a-z0-9]+", letters.lower()))
+
+
+def _french_channel(column: str) -> str | None:
+    """The channel a French name for spend holds: Dépenses TV -> TV, tv_depenses -> tv."""
+    for shape in (r"(?P<spend>[^\s_-]+)[\s_-]+(?P<name>.+)", r"(?P<name>.+)[\s_-]+(?P<spend>[^\s_-]+)"):
+        m = re.fullmatch(shape, column.strip())
+        words = _plain(m["name"]).split() if m and _plain(m["spend"]) in FRENCH_SPEND else []
+        if words and words[0] not in NO_CHANNEL and FRENCH_TOTAL.isdisjoint(words):
+            return m["name"]
+    return None
+
+
+def _is_spend(column: str) -> bool:
+    return column.lower().endswith(SPEND_ENDINGS) or _french_channel(column) is not None
+
+
+def _is_competitor(column: str) -> bool:
+    """The French words count only in a name for spend: concurrent_users isn't a competitor's."""
+    return competitors.is_competitor(column) or (
+        _is_spend(column) and not FRENCH_COMPETITOR.isdisjoint(_plain(column).split()))
+
+
 def _guess(role: str, columns: list[str]) -> str | None:
-    lower = {c.lower(): c for c in columns}
-    return next((lower[name] for name in GUESSES[role] if name in lower), None)
+    lower, plain = {c.lower(): c for c in columns}, {_plain(c): c for c in columns}
+    return next((found[name] for found, names in ((lower, GUESSES[role]), (plain, FRENCH[role]))
+                 for name in names if name in found), None)
 
 
 def _guess_channels(columns: list[str]) -> list[str]:
-    return [c for c in columns if c.lower().endswith(SPEND_ENDINGS) and not competitors.is_competitor(c)]
+    return [c for c in columns if _is_spend(c) and not _is_competitor(c)]
 
 
 def channel_name(column: str) -> str:
-    """tv_spend -> tv."""
+    """tv_spend -> tv, and Dépenses TV -> TV."""
     low = column.lower()
     for ending in SPEND_ENDINGS:
         if low.endswith(ending) and len(column) > len(ending):
             return column[:-len(ending)]
-    return column
+    return _french_channel(column) or column
 
 
 def parse_channels(items: list[str]) -> dict[str, str]:
@@ -152,7 +195,7 @@ def suggest_roles(columns: list[str]) -> dict:
     factors are left for a person to name."""
     return {**{role: _guess(role, columns) for role in GUESSES},
             "channels": _guess_channels(columns),
-            "controls": [c for c in columns if competitors.is_competitor(c)]}
+            "controls": [c for c in columns if _is_competitor(c)]}
 
 
 def _split(answer: str) -> list[str]:
@@ -272,10 +315,12 @@ def check_roles(path: Path, columns: list[str], roles: dict) -> dict:
 
 # ---------------------------------------------------------------- the configs
 
-def shared_config(csv_path: Path, roles: dict) -> dict:
+def shared_config(csv_path: Path, roles: dict, currency: str | None = None) -> dict:
     """The config PyMC-Marketing, Robyn and hb all read."""
     out = {"csv_path": csv_path.as_posix(), "date_column": roles["date"],
            "target_column": roles["outcome"]}
+    if currency:
+        out["currency"] = currency
     if roles["geo"]:
         out["geo_column"] = roles["geo"]
     out["channel_columns"] = dict(roles["channels"])
@@ -284,7 +329,8 @@ def shared_config(csv_path: Path, roles: dict) -> dict:
     return out
 
 
-def meridian_config(csv_path: Path, roles: dict, population: str | None, kpi_type: str) -> dict:
+def meridian_config(csv_path: Path, roles: dict, population: str | None, kpi_type: str,
+                    currency: str | None = None) -> dict:
     coords = {"time": roles["date"]}
     if roles["geo"]:
         coords["geo"] = roles["geo"]
@@ -294,7 +340,8 @@ def meridian_config(csv_path: Path, roles: dict, population: str | None, kpi_typ
     if roles["controls"]:
         coords["controls"] = list(roles["controls"])
     coords["media"] = coords["media_spend"] = list(roles["channels"])
-    return {"csv_path": csv_path.as_posix(), "kpi_type": kpi_type, "coord_to_columns": coords,
+    return {"csv_path": csv_path.as_posix(), "kpi_type": kpi_type,
+            **({"currency": currency} if currency else {}), "coord_to_columns": coords,
             "media_to_channel": dict(roles["channels"]),
             "media_spend_to_channel": dict(roles["channels"])}
 
@@ -318,7 +365,7 @@ def derivation_note(source: Path, fitted: Path, raw: bytes, built: bytes, step: 
 
 
 def plan(source: Path, columns: list[str], roles: dict, out: Path, kpi_type: str,
-         today: str) -> tuple[dict[Path, str], dict]:
+         today: str, currency: str | None = None) -> tuple[dict[Path, str], dict]:
     """Every file to write, as {path: text}, and what was derived:
     {"data": the file the configs name, "unmarked": whether that is a copy
     without the source's byte-order mark, "population_1": whether Meridian
@@ -354,8 +401,8 @@ def plan(source: Path, columns: list[str], roles: dict, out: Path, kpi_type: str
             f"Meridian needs a population per region and {data.name} has none, so rapid-mmm init "
             f"wrote {meridian_csv.name}: {data.name} with population = 1 added to every row, every "
             "other value unchanged."))
-    shared = shared_config(data, roles)
-    configs = {"meridian": meridian_config(meridian_csv, roles, population, kpi_type),
+    shared = shared_config(data, roles, currency)
+    configs = {"meridian": meridian_config(meridian_csv, roles, population, kpi_type, currency),
                "pymc": shared, "robyn": shared, "hb": shared}
     ordered = {out / "configs" / f"{e}.json": json.dumps(configs[e], indent=2) + "\n" for e in ENGINES}
     return ({**ordered, out / "models.json": "", **derived},
@@ -436,7 +483,7 @@ def outcome_type(column: str, given: str | None) -> tuple[str, str]:
     if given:
         what = "money" if given == "revenue" else "a count, not money"
         return given, f"The outcome {column} is read as {what}, as --kpi-type {given} says."
-    kind = outcomes.kind(column)
+    kind = outcomes.kind(column) or ("money" if _plain(column) in FRENCH_MONEY else None)
     if kind == "count":
         return "non-revenue", (
             f"The outcome {column} is read as a count, not money, from its name, so Meridian's "
@@ -451,25 +498,23 @@ def outcome_type(column: str, given: str | None) -> tuple[str, str]:
         "--kpi-type non-revenue, or every return and net figure will be wrong.")
 
 
+def fit_line(engine: str, config: Path, out: Path, kpi_type: str = "revenue") -> str:
+    """One engine's fit command. For a count, the three engines that name
+    their own outcome are told the name Meridian's export gives it ("kpi"):
+    with two names, the four models' answers couldn't be compared."""
+    from .engine_setup import FIT
+    where = f"--config {_q(config)} --out {_q(out)}"
+    if engine not in FIT:                        # a config init didn't write, under a name of its own
+        return f"its engine's fit command, with {where}"
+    return f"{FIT[engine]} {where}{'' if engine == 'meridian' or kpi_type == 'revenue' else ' --outcome kpi'}"
+
+
 def fit_lines(out: Path, kpi_type: str = "revenue") -> list[str]:
     """The fit command for each engine, with the engines this computer can't
-    run marked. For a count, the three engines that name their own outcome
-    are told the name Meridian's export gives it ("kpi"): with two names,
-    the four models' answers couldn't be compared."""
+    run marked."""
     cant = errors.engines_this_python_cant_run()
-    cfg = out / "configs"
-    named = "" if kpi_type == "revenue" else " --outcome kpi"
-    commands = {
-        "meridian": f"rapid-mmm-fit --config {_q(cfg / 'meridian.json')} --out {_q(out / 'meridian')}",
-        "pymc": f"rapid-mmm-fit-pymc --config {_q(cfg / 'pymc.json')} --out {_q(out / 'pymc')}",
-        "robyn": f"rapid-mmm-fit-robyn --config {_q(cfg / 'robyn.json')} --out {_q(out / 'robyn')}",
-        "hb": f"rapid-mmm-fit-hb --config {_q(cfg / 'hb.json')} --out {_q(out / 'hb')}",
-    }
-    lines = []
-    for engine, command in commands.items():
-        note = "  (can't run on this computer: rapid-mmm doctor says why)" if engine in cant else ""
-        lines.append(f"  {engine}: {command}{'' if engine == 'meridian' else named}{note}")
-    return lines
+    return [f"  {e}: {fit_line(e, out / 'configs' / f'{e}.json', out / e, kpi_type)}{CANT_RUN if e in cant else ''}"
+            for e in ENGINES]
 
 
 @dataclass(frozen=True)
@@ -494,7 +539,7 @@ class Created:
 
 
 def create(csv_path: Path, given: dict, out: str | Path, kpi_type: str | None = None,
-           lang: str | None = None, force: bool = False) -> Created:
+           lang: str | None = None, force: bool = False, currency: str | None = None) -> Created:
     """Check the roles and the file, then write the four configs, models.json
     and any derived data. Everything is checked before anything is written.
 
@@ -504,6 +549,7 @@ def create(csv_path: Path, given: dict, out: str | Path, kpi_type: str | None = 
     caller can still say what was written if the check fails.
     """
     lang = resolve(lang) if lang else None
+    currency = None if currency is None else currencies.to_write(currency)
     csv_path = csv_path.resolve() if csv_path.is_file() else csv_path
     columns = read_header(csv_path)
     unnamed = [role for role in ("date", "outcome") if not given.get(role)]
@@ -520,7 +566,7 @@ def create(csv_path: Path, given: dict, out: str | Path, kpi_type: str | None = 
 
     out = Path(out).resolve()
     kpi_type, kpi_note = outcome_type(roles["outcome"], kpi_type)
-    files, derived = plan(csv_path, columns, roles, out, kpi_type, date.today().isoformat())
+    files, derived = plan(csv_path, columns, roles, out, kpi_type, date.today().isoformat(), currency)
     models_path = out / "models.json"
     files[models_path] = models_json(models_path)
     kept = {models_path}                             # added to, never replaced
@@ -574,12 +620,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--kpi-type", choices=("revenue", "non-revenue"),
                    help="whether the outcome is money (revenue) or a count such as orders (non-revenue); "
                         "without it, read from the column's name and said")
+    p.add_argument("--currency", metavar="CODE",
+                   help="the currency of the amounts, such as EUR (written to the four configs, so every fit "
+                        "and report uses it)")
     p.add_argument("--out", default=DEFAULT_OUT, help=f"the folder to write to (default: {DEFAULT_OUT})")
     p.add_argument("--force", action="store_true", help="replace configs that are already there")
     p.add_argument("--lang", help=f"the language of the reports and dashboards built from here: {', '.join(LANGUAGES)} "
                                   "(written to workspace.json; without it they are in English)")
     a = p.parse_args(argv)
-    lang = resolve(a.lang) if a.lang else None       # an unknown code stops before anything is written
+    lang = resolve(a.lang) if a.lang else None       # an unknown code stops before anything is asked
+    currency = None if a.currency is None else currencies.to_write(a.currency)
 
     csv_path = Path(a.csv).resolve() if Path(a.csv).is_file() else Path(a.csv)
     columns = read_header(csv_path)
@@ -601,7 +651,7 @@ def main(argv: list[str] | None = None) -> int:
                            f"{_q(csv_path)} --date DATE --outcome OUTCOME --channels SPEND1 SPEND2 "
                            f"[--geo REGION] [--controls C1 C2]. Columns in the file: {', '.join(columns)}."))
         given = asked
-    got = create(csv_path, given, a.out, kpi_type=a.kpi_type, lang=lang, force=a.force)
+    got = create(csv_path, given, a.out, kpi_type=a.kpi_type, lang=lang, force=a.force, currency=currency)
 
     roles, out, data = got.roles, got.out, got.data
     n = len(roles["channels"])

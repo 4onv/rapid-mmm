@@ -29,7 +29,7 @@ import json
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -336,25 +336,36 @@ def _repeated(table: Table) -> UserValueError | None:
     return None
 
 
-def _off_the_grid(table: Table) -> UserValueError | None:
-    """A week dated on another day than the others. Nothing when no day of the
+def odd_day(days: Sequence[datetime.date]) -> tuple[int, datetime.date] | None:
+    """(its place in ``days``, the date its week would have) for the first
+    week dated on another day than the others. Nothing when no day of the
     week has more than half the rows: the file isn't weekly (``_not_weekly``)."""
-    days = [datetime.date.fromisoformat(r[table.roles.date]) for r in table.rows]
     usual, k = Counter(d.weekday() for d in days).most_common(1)[0]
     if k * 2 <= len(days):
         return None
-    for d, n in zip(days, table.numbers):
+    for i, d in enumerate(days):
         late = (d.weekday() - usual) % 7
         if late:
-            near = d + datetime.timedelta(days=-late if late <= 3 else 7 - late)
-            return UserValueError(
-                what=(f"{table.path}: {d} ({_row(n)}) is a {DAYS[d.weekday()]}, and the file's other weeks start on "
-                      f"a {DAYS[usual]}."),
-                why=("every engine counts weeks by their position, so a week dated on another day is counted as an "
-                     "extra week."),
-                next_step=(f"write {near} if that is the week it holds. If the file is daily, add it up by week "
-                           "first."))
+            return i, d + datetime.timedelta(days=-late if late <= 3 else 7 - late)
     return None
+
+
+def odd_day_said(day: datetime.date, near: datetime.date, n: int) -> tuple[str, str]:
+    """What a fit and the data check say about ``odd_day``, and what to write."""
+    return (f"{day} ({_row(n)}) is a {DAYS[day.weekday()]}, and the file's other weeks start on a "
+            f"{DAYS[near.weekday()]}.", f"write {near} if that is the week it holds.")
+
+
+def _off_the_grid(table: Table) -> UserValueError | None:
+    days = [datetime.date.fromisoformat(r[table.roles.date]) for r in table.rows]
+    odd = odd_day(days)
+    if not odd:
+        return None
+    said, write = odd_day_said(days[odd[0]], odd[1], table.numbers[odd[0]])
+    return UserValueError(
+        what=f"{table.path}: {said}",
+        why="every engine counts weeks by their position, so a week dated on another day is counted as an extra week.",
+        next_step=f"{write} If the file is daily, add it up by week first.")
 
 
 def _not_weekly(table: Table) -> UserValueError | None:

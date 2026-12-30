@@ -50,6 +50,14 @@ its period matches Meridian's.
   wrong number of dates; pass the full vector of the window's dates.
 - `mean_response_total` is a weekly mean: multiply by the window's week
   count before comparing it with a total.
+- Column names, added 2026-12-29 (v0.12.4). `check_varnames` refuses a
+  space. `check_datevar` rebuilds the data with `data.frame()`, and that
+  rewrites every other name R doesn't take: `Jour_d'achat` becomes
+  `Jour_d.achat`. Robyn then looks for the old name, so the error blames the
+  dates, or says a channel isn't in the data. `robyn_export.KEPT_BY_R` is R's
+  own rule. Accents are fine: the fit with accented names gave the same figures
+  as the one without. An accent stored as a character of its own, after its
+  letter, is stopped, since R rewrites that name too.
 
 ## Robyn has no posterior
 

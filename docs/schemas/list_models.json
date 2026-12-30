@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/dataloton/rapid-mmm/blob/main/docs/schemas/list_models.json",
   "title": "list_models response",
-  "description": "The models loaded (name, kind, engine, period, channels, health verdict). kind is \"mmm\" for a marketing mix model; \"benchmark\" (a no-media forecast) and \"mta\" (multi-touch attribution) are evidence: listed, but not usable with channel, scenario or optimiser tools and never part of compare_models' verdicts. The first MMM is the default for every tool that takes `model`. With the bundled sample, the first entry carries `sample_note`: what the sample is and how far to trust it.",
+  "description": "The models loaded (name, kind, engine, period, channels, health verdict). kind is \"mmm\" for a marketing mix model; \"benchmark\" (a no-media forecast) and \"mta\" (multi-touch attribution) are evidence: listed, but not usable with channel, scenario or optimiser tools and never part of compare_models' verdicts. The first MMM is the default for every tool that takes `model`. With the bundled sample, the first entry carries `sample_note`: what the sample is and how far to trust it. When some engines are set up and not fitted yet, the first entry carries `not_fitted`: each one's name and fit command. The server reads the models when it starts, so a later fit shows after a restart.",
   "type": "array",
   "items": {
     "type": "object",
@@ -70,6 +70,16 @@
         "type": "array",
         "description": "The model's geos, when it has regional results.",
         "items": {
+          "type": "string"
+        }
+      },
+      "not_fitted": {
+        "type": "object",
+        "description": "On the first entry only: each model set up and not fitted yet, with the command that fits it.",
+        "propertyNames": {
+          "description": "a model name"
+        },
+        "additionalProperties": {
           "type": "string"
         }
       }

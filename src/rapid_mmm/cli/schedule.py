@@ -18,6 +18,7 @@ Standard library only.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -28,7 +29,7 @@ import sys
 import sysconfig
 from pathlib import Path
 
-from .. import data_check, errors
+from .. import currencies, data_check, errors
 from ..errors import UserFacingError, UserFileNotFoundError, UserRuntimeError, UserValueError
 from ..textfiles import write_text
 from . import connect, refresh, schedulers
@@ -253,17 +254,36 @@ def program(engine: str, envs: dict[str, Path], folder: Path, models: Path) -> t
 
 def complete(fit: dict, envs: dict[str, Path], extra: dict[str, list[str]], folder: Path, models: Path) -> dict:
     """The fit with its program and arguments: what the last fit was told,
-    as its export records it, then --fit-args."""
-    if "csv_path" not in _read(Path(fit["config"]), "the fit config"):
+    as its export records it, then --fit-args. A currency the config names
+    isn't repeated, since the fit reads it there."""
+    config = _read(Path(fit["config"]), "the fit config")
+    if "csv_path" not in config:
         raise UserValueError(
             what=f"the fit config {fit['config']} names no csv_path.",
             why="a refresh watches that file for changes.",
             next_step="give a fit config, as rapid-mmm init writes it.")
     info = _read(Path(fit["out"]) / "model_info.json", "the export's")
-    args: list[str] = []
-    for flag, key in (("--outcome", "outcome"), ("--currency", "currency"), ("--model-name", "model_name")):
-        if info.get(key) and not (flag == "--outcome" and fit["engine"] == "meridian"):
-            args += [flag, str(info[key])]
+    told = {flag: str(info[key]) for flag, key in (
+        ("--outcome", "outcome"), ("--currency", "currency"), ("--model-name", "model_name"))
+        if info.get(key) and not (flag == "--outcome" and fit["engine"] == "meridian")}
+    named, last = currencies.of_config(config), currencies.code(info.get("currency"))
+    if named and last and named.upper() != last.upper():
+        name = Path(fit["config"]).name
+        # An export takes these from its options only: without them it says "revenue" and the engine's own name.
+        again = " and ".join(f'{flag} "{told[flag]}"' for flag in ("--outcome", "--model-name") if flag in told)
+        raise UserValueError(
+            what=f"the last {fit['engine']} export is in {last}, but {name} says {named}.",
+            why="a refresh repeats the last fit, and every amount in the report would change currency.",
+            next_step=(f'correct "currency" in {name}. Or, if {named} is right, export {fit["engine"]} again with '
+                       f"--config{', and with ' + again if again else ''}. Then run this again. Nothing was changed."))
+    asked = argparse.ArgumentParser(add_help=False)          # --fit-args may name a currency too
+    asked.add_argument("--currency", nargs="?")
+    given = asked.parse_known_args(extra.get(fit["engine"], []))[0].currency
+    currencies.for_command(argparse.Namespace(currency=given, config=fit["config"]), config,
+                           undone="Nothing was changed.")
+    if named:
+        told.pop("--currency", None)
+    args = [word for pair in told.items() for word in pair]
     path, env = program(fit["engine"], envs, folder, models)
     if fit["engine"] == "robyn" and env is not None:      # R's reticulate needs the Python with nevergrad
         args += ["--python", str(es.env_python(env))]

@@ -91,6 +91,16 @@ file (holdout predictions, curve draws, interactions, creative tables)
 that an export doesn't write is removed, so none survives from the export
 it replaces.
 
+**The currency.** Every fit, the no-media benchmark and every export write the
+currency that the fit config names, as `currency` or `diagnosis.currency`
+(`rapid-mmm init --currency EUR` puts it in all four configs). `--currency` is
+for a config that names none. If both are given and differ, the command stops
+before it fits or writes anything. An export command reads the config you give
+it with `--config`. Without one, hb reads the config saved with the model, and
+any export that replaces one from the same fit keeps its currency. The config
+doesn't hold `--outcome` or `--model-name`: give an export the ones the fit had,
+or it says `revenue` and the engine's own name.
+
 ### The data profile and its secret
 
 From 0.12.2 every fit writes `data_profile.json` beside its export, so a
@@ -183,6 +193,14 @@ The server looks for models in this order:
 
 A setup with one model works exactly as before: tools take no `model`
 argument and answers have no `"model"` field.
+
+**An engine that isn't fitted yet doesn't stop the others.** `rapid-mmm init`
+lists all four in `models.json` before you fit any. An entry counts as not
+fitted yet when `configs/`, beside `models.json`, has a config of its name and
+its folder has no `model_info.json`. The fitted models load, and
+`rapid-mmm health`, `dashboard`, `doctor` and `list_models` name the others,
+each with its fit command. With no model fitted, or with anything else missing,
+loading stops and says so.
 
 **An export that lists a channel twice stops them all from loading.** Only one
 row per channel can be read, so part of its spend and return would be left
@@ -547,7 +565,11 @@ reads the same CSV as the other examples. The config has the same shape as the P
 `target_column`, `channel_columns`, `control_columns`, `holdout`,
 `calibration`). Each spend column needs its own channel name: Robyn models
 every column separately, and the results hold one spend and one return per
-channel. Robyn models one national series, so a `geo_column` is summed
+channel. A column name has to start with a letter and hold only letters
+(accents are fine), digits, dots and underscores. Robyn can't use
+`Dépenses TV` or `Chiffre d'affaires`, so the fit stops before R starts and
+names the column. The region column can have any name, since R never reads
+it. Robyn models one national series, so a `geo_column` is summed
 by date, with a note in the export. `model_spec` takes Robyn's options:
 `adstock` (`geometric`, `weibull_cdf`, `weibull_pdf`), `hyperparameters`
 ranges per spend column (or `"*"` for all; sensible defaults otherwise),

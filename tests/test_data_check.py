@@ -104,6 +104,11 @@ def test_a_problem_that_can_be_skipped_stops_the_fit_and_a_reason_gets_past_it(t
             f": {french}. Raison donnée : « {WHY} ». Lisez ses résultats avec prudence.")
 
 
+def test_the_record_keeps_the_short_words_for_sales_of_zero(tmp_path):
+    """The check's own sentence starts with "Bad values:" and names the rows."""
+    assert before(project(tmp_path, no_sales), skip=WHY)["findings"] == ["revenue of zero in 3 rows."]
+
+
 def test_two_problems_are_both_recorded(tmp_path):
     record = before(project(tmp_path, short, no_spend), skip=WHY)
     assert {p["code"] for p in record["problems"]} == {"history", "no_spend"}
