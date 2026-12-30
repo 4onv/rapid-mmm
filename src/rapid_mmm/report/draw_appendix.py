@@ -7,7 +7,7 @@ the region and channel deep-dive slides have their own."""
 from __future__ import annotations
 
 from ..i18n import t
-from .draw import CW, DARK, INK, LINE, MUTED, MUTED2, SLATE, TEAL, L, R, foot, foot_height, legend
+from .draw import CW, DARK, INK, LINE, MUTED, MUTED2, SLATE, TEAL, L, R, foot, foot_height, frame, legend
 from .layout import Canvas, measure_lines, text_width
 from .model import Slide
 from .rules import GRADE_COLOUR
@@ -175,34 +175,40 @@ def draw_table(c: Canvas, s: Slide, top: float):
 MOVE_ROW, FLAG_ROW = 22, 18
 
 
+# A flag's fill and text: amber gives the pace of a move, red says don't make it yet.
+PACE, HOLD = ("#FDE68A", "#92400E"), ("#FEE2E2", RED)
+
+
 def _moves(c: Canvas, x, y, w, mv) -> float:
-    """A card's biggest moves, down two columns as in the reference; a flag
-    that doesn't fit beside its move goes on the line under it. One column
-    only when a move's own label and change don't fit in half the card.
+    """A card's biggest moves, down two columns as in the reference, each
+    with its grade's quarterly limit and its flag, if any. The first that
+    doesn't fit beside the move goes on the line under it, and a second one
+    always does. One column only when a move's own label and change don't
+    fit in half the card.
     Returns the height used."""
     def fits(lab, chg, col_w):
         return 14 + text_width(lab, "r", 14) + 5 + text_width(chg, "b", 14) + 4 <= col_w
 
-    two = len(mv) > 1 and all(fits(lab, chg, w / 2) for lab, chg, _, _ in mv)
+    two = len(mv) > 1 and all(fits(lab, chg, w / 2) for lab, chg, *_ in mv)
     half = (len(mv) + 1) // 2 if two else len(mv)
     mw = w / 2 if two else w
     tall = 0.0
     for col, items in enumerate((mv[:half], mv[half:])):
         my = y
-        for lab, chg, tone, flag in items:
+        for lab, chg, tone, flag, pace in items:
             mx = x + col * mw
             c.circle(mx + 4, my + 10, 2.5, fill=INK)
             c.text(mx + 14, my + 15, lab, 14, "r", INK)
             lx = mx + 14 + text_width(lab, "r", 14) + 5
             c.text(lx, my + 15, chg, 14, "b", TONE.get(tone, INK))
-            if flag:
-                fw = text_width(flag, "r", 11) + 10
+            for i, (said, (fill, ink)) in enumerate([(s, k) for s, k in ((pace, PACE), (flag, HOLD)) if s]):
+                fw = text_width(said, "r", 11) + 10
                 fx, fy = lx + text_width(chg, "b", 14) + 6, my + 2
-                if fx + fw > mx + mw - 4:     # no room beside the move: under it
+                if i or fx + fw > mx + mw - 4:     # no room beside the move: under it
                     fx, fy = mx + 14, my + MOVE_ROW - 1
                     my += FLAG_ROW
-                c.rect(fx, fy, fw, 17, fill="#FEE2E2", r=4)
-                c.text(fx + 5, fy + 12, flag, 11, "r", RED)
+                c.rect(fx, fy, fw, 17, fill=fill, r=4)
+                c.text(fx + 5, fy + 12, said, 11, "r", ink)
             my += MOVE_ROW
         tall = max(tall, my - y)
     return tall
@@ -224,6 +230,22 @@ def _kpi_widths(kpis, inner) -> list[float]:
         need[i] = inner - rest
         return need
     return [inner / len(kpis)] * len(kpis)
+
+
+def _engine_widths(engines, inner) -> list[float]:
+    """Column widths for the models' figures: equal, unless a model's name
+    and figure would then take three lines. Then each is as wide as its name
+    needs, where they all fit."""
+    n = len(engines)
+    equal = [inner / n] * n
+
+    def lines(name, val, w):
+        return round(Canvas().runs(0, 0, w, [(name + " ", "r", SLATE), (val, "b", INK)], 13, lh=1.0) / 13)
+
+    if all(lines(name, val, w - 18) <= 2 for (name, val, _), w in zip(engines, equal)):
+        return equal
+    need = [max(text_width(name, "r", 13), text_width(val, "b", 13)) + 20 for name, val, _ in engines]
+    return [w + (inner - sum(need)) / n for w in need] if sum(need) <= inner else equal
 
 
 def _card(c: Canvas, x, y, w, card, h_max=None, draw=True):
@@ -250,13 +272,13 @@ def _card(c: Canvas, x, y, w, card, h_max=None, draw=True):
             kx += kw
         yy += hk + 8
         if card.get("engines"):
-            ew = inner / len(card["engines"])
             hh = 0
-            for i, (name, val, col) in enumerate(card["engines"]):
-                ex = x + pad + i * ew
+            ex = x + pad
+            for ew, (name, val, col) in zip(_engine_widths(card["engines"], inner), card["engines"]):
                 cv.circle(ex + 5, yy + 9, 4.5, fill=col)
                 bot = cv.runs(ex + 14, yy, ew - 18, [(name + " ", "r", SLATE), (val, "b", INK)], 13, lh=1.3)
                 hh = max(hh, bot - yy)
+                ex += ew
             yy += hh + 6
         if card.get("extra"):
             for lead, txt, tone in card["extra"]:
@@ -272,8 +294,18 @@ def _card(c: Canvas, x, y, w, card, h_max=None, draw=True):
     return h
 
 
-def draw_scenarios(c: Canvas, s: Slide, top: float):
+def scenario_table_fits(s: Slide) -> bool:
+    """Whether the region table ends above the footnotes, at its smallest
+    type if it must."""
+    c, top = frame(s)
+    return draw_scenarios(c, s, top)
+
+
+def draw_scenarios(c: Canvas, s: Slide, top: float) -> bool:
+    """The cards, then the region table or the changes by channel. Returns
+    whether the table ends above the footnotes."""
     d = s.data
+    fits = True
     cards = d["cards"]
     n = len(cards)
     w = (CW - 24 * (n - 1)) / n
@@ -284,10 +316,12 @@ def draw_scenarios(c: Canvas, s: Slide, top: float):
         c.rect(x, top, w, 6, fill=cd["colour"], r=3)
         _card(c, x, top, w, cd)
     if d.get("table"):   # the reference's 14 px gap and tight header keep its rows at 15 px
-        table(c, d["table"], L, top + h + 14, CW, _bottom(s), 15, _min_text(s), compact=True)
+        bottom = _bottom(s, 11)
+        fits = table(c, d["table"], L, top + h + 14, CW, bottom, 15, _min_text(s), compact=True) <= bottom + 0.5
     elif d.get("changes"):
         grouped_bars(c, d["changes"], L, top + h + 22, CW, _bottom(s) - (top + h + 22))
     foot(c, s)
+    return fits
 
 
 def grouped_bars(c: Canvas, ch: dict, x0, y0, w, h):
@@ -692,6 +726,9 @@ def draw_breakdown(c: Canvas, s: Slide, top: float):
         c.text(rx + 18, top + 30 + 60, share, 40, "dxb", TEAL)
         c.text(rx + 18, top + 30 + 94, name, 17, "b", INK)
         c.text(rx + 18, top + 30 + 120, sub, 14, "r", MUTED)
+    if d.get("missing"):    # the models without a bar, and why
+        c.para(x, top + (30 + 150 + 24 if rs else 34 if d["regions_title"] else 0), R - x, d["missing"], 17, "sb", INK,
+               lh=1.4)
     foot(c, s)
 
 

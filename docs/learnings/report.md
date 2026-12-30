@@ -958,3 +958,56 @@ map's box are checked as exact sentences on business C, D and E and sample A,
 and on made-up returns for each case.
 
 Tests: `tests/test_strongest_channel.py`.
+
+## A channel one model lacks still costs money
+
+*2026-12-29, v0.12.4.* The report compared the channels every model has, which
+is right for a comparison. It used the same list for the spend, and that was
+wrong ([issue 141](https://github.com/dataloton/rapid-mmm/issues/141)). With
+CRM taken out of business E's Meridian results, the cover said nine channels
+and 74.3M, and nothing in the report said a channel was missing.
+
+- **Two lists, two uses.** `Inputs.channels()` is what can be ranked and
+  graded. `Inputs.every_channel()` is what the business spent money on.
+  `missing_channels()` is the difference, with the models that lack each one.
+- **A total needs a model with every channel.** A model without TV may credit
+  TV's effect to another channel or to its base sales. Its revenue from media
+  is then about something else, so the report leaves that model out of the
+  totals and says which ones it used.
+- **Name it where the reader looks.** The missing channel can be the largest
+  budget. The summary says so in its findings, and a footnote isn't enough.
+- **Two names for one channel look like two missing channels.** With `social`
+  in one model and `facebook` and `instagram` in another, no model has every
+  channel. The report stops and asks for one name. Adding the three would
+  count the same spend twice.
+- **A bar of zero width can't be hovered.** The dashboard's contributions
+  chart gave 0% for a channel the model doesn't have. It now has no bar, and
+  the line above the chart says "TV: not in this model".
+
+Tests: `tests/test_missing_channel.py`, `tests/test_report_text_gaps.py`.
+
+## A limit stated on one page binds the others
+
+*2026-12-29, v0.12.4.* Business E's TV is graded C, and its page says to move
+at most 5% of its spend a quarter. The scenarios slide raised TV by 50% with no
+flag, because only a D had one
+([issue 143](https://github.com/dataloton/rapid-mmm/issues/143)).
+
+- **The flag gives the pace.** The scenarios are yearly plans and the limits
+  are per quarter, so a move past the limit isn't wrong, only slower. Each step
+  is a share of the spend at the time: a 23% rise at 15% a quarter takes two
+  quarters, a 50% cut at 5% takes 14. The note says the yearly figures apply
+  once every move is complete.
+- **Compare what the reader sees.** "+15%" beside "at most 15% a quarter" would
+  look like a mistake, so the limit is judged on the rounded figure.
+- **Explain only what is shown.** The note says "Moves graded D are flagged"
+  only when a D flag is on the slide. Business F has no D and used to say it.
+- **More flags need more room.** Business D's cards grew by two lines and its
+  region table would have run into the note. A fixed four rows was only what
+  fitted at the time. The slide now measures the page it laid out, shows as
+  many regions as fit, and counts the rest in the note.
+- **Colour is a second signal.** Amber for the pace, red for "test first" and
+  "beyond observed spend". The words carry the meaning, and the amber text has
+  a contrast of 5.7 to 1.
+
+Tests: `tests/test_quarterly_limits.py`.
