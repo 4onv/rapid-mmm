@@ -595,7 +595,7 @@ def _num(v) -> float | None:
 # hb and PyMC-Marketing exporters, and only where the check covers the model
 # (0.12.2: another fit's file used to survive a re-export that writes none).
 # data_profile.json is written after it too, by the fit commands
-# (data_changes.write_profile); nothing loads it yet.
+# (data_changes.write_profile); only the outcome's column is read from it.
 OPTIONAL_FILES = ("holdout_predictions.csv", "response_curve_draws.csv", "interactions.csv",
                   "interaction_draws.csv", "creative_summary.csv", "creative_attributes_effects.csv",
                   "prior_check.json", "data_profile.json")

@@ -4,6 +4,7 @@ rule that the dashboard, the budget tools, a scheduled refresh and the client
 report ask (issue 153)."""
 
 import json
+import os
 import re
 import unicodedata
 
@@ -12,11 +13,13 @@ import pytest
 pytest.importorskip("pandas")
 
 from engine_commands import ENGINES, FITS, engine_free, info, model_of, project  # noqa: F401  (a fixture)
-from rapid_mmm import calibrate, meridian_export, outcomes
+from rapid_mmm import calibrate, meridian_export, outcomes, robyn_export
 from rapid_mmm.cli import init
 from rapid_mmm.errors import UserValueError
+from rapid_mmm.evidence import Benchmark
 from rapid_mmm.export_common import carry_forward
 from rapid_mmm.outcomes import Recorded
+from rapid_mmm.results import MMMResults
 from weekly_files import CONTROLS, SPEND, _Reached, as_csv, fake_meridian, meridian_config, regional
 
 # Told their outcome by an option. Meridian's is in its config.
@@ -80,6 +83,15 @@ def test_a_fit_reads_its_outcome_from_the_columns_name(tmp_path, engine_free, ca
                    ("model", "export it again with --outcome kpi. No new fit is needed."))
     assert lines == ([f"The name {column} doesn't say whether it is money or a count, so this {what} is exported as "
                       f"money (revenue). If it is a count, {again}"] if comes_from == "default" else [])
+
+
+@pytest.mark.parametrize("engine", TOLD)
+def test_what_an_export_says_is_there_when_it_is_loaded(tmp_path, engine_free, engine):  # noqa: F811
+    path, out = project(tmp_path, engine, "orders"), tmp_path / "out"
+    FITS[engine](["--config", str(path), "--out", str(out)])
+    got = (Benchmark if engine == "arima" else MMMResults).load(out)
+    assert (got.outcome, got.outcome_column, got.outcome_from) == ("kpi", "orders", "name")
+    assert outcomes.says_count(got) == "label" and outcomes.name_of(got) == "orders"
 
 
 SAYS_REVENUE = "fit.json says the outcome is revenue, but its column, {}, looks like a count."
@@ -367,3 +379,140 @@ def test_only_the_models_of_a_count_are_named():
     (said_by("Sign-ups", "y", "option"), None, "Sign-ups"), (said_by("revenue"), HB, "orders")])
 def test_a_count_is_called_by_its_own_name(model, config, name):
     assert outcomes.name_of(model, config) == name
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path, content) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+
+
+@pytest.mark.parametrize("comes_from, profile, config, says", [
+    ("option", True, None, None), ("default", True, None, "column"),
+    (None, True, None, "column"), (None, False, HB, "column"), (None, False, None, None)])
+def test_the_rule_reads_a_loaded_export_as_it_reads_its_record(tmp_path, engine_free, comes_from, profile,  # noqa: F811
+                                                               config, says):
+    """The dashboard asks about loaded results, the refresh about the record."""
+    path, out = project(tmp_path, "robyn", "orders"), tmp_path / "out"
+    robyn_export.main_fit(["--config", str(path), "--out", str(out), "--outcome", "revenue"])
+    record = {k: v for k, v in info(out).items() if k not in ("outcome_from", "outcome_column")}
+    write_json(out / "model_info.json", {**record, "outcome_from": comes_from, "outcome_column": "orders"}
+               if comes_from else record)
+    if not profile:                                                         # a fit from before 0.12.2
+        (out / "data_profile.json").unlink()
+    assert [outcomes.says_count(m, config) for m in (MMMResults.load(out), Recorded.read(out, read_json))] == [says, says]
+
+
+OF_MERIDIAN = {"outcome": "revenue", "engine": "Google Meridian 2.2.2"}
+
+
+def older_export(tmp_path, says: dict, config=None, column=None):
+    """An export of orders as a version before 0.12.4 wrote it, as
+    models/shop: what its model_info ``says`` of the outcome, the config
+    beside it, and the ``column`` its data profile names (from 0.12.2)."""
+    path, out = project(tmp_path, "robyn", "orders"), tmp_path / "models" / "shop"
+    robyn_export.main_fit(["--config", str(path), "--out", str(out)])
+    record = {k: v for k, v in info(out).items() if k not in ("outcome", "outcome_column", "outcome_from")}
+    write_json(out / "model_info.json", {**record, **says})
+    profile = out / "data_profile.json"
+    assert read_json(profile)["columns"]["outcome"] == "orders"             # a fit writes the column it read
+    if column is None:
+        profile.unlink()
+    else:
+        write_json(profile, {**read_json(profile), "columns": {"outcome": column}} if isinstance(column, str) else column[0])
+    if config:
+        write_json(out.parent / "configs" / "shop.json", config)
+    return out
+
+
+@pytest.mark.parametrize("says, config, column, comes_from, money", [
+    ({"outcome": "revenue"}, HB, "orders", "default", False),
+    ({"outcome": "revenue"}, {"target_column": "revenue"}, "revenue", "default", True),
+    ({"outcome": "revenue"}, None, "", "", True),
+    ({"outcome": "orders"}, {"target_column": "y"}, "y", "option", False),              # someone gave --outcome orders
+    ({}, HB, "orders", "default", False),                                               # some don't name an outcome at all
+    (OF_MERIDIAN, fitted_on("orders", "revenue"), "orders", "config", True),
+    (OF_MERIDIAN, fitted_on("sign_ups", "revenue"), "sign_ups", "default", False),
+    (OF_MERIDIAN, MERIDIAN, "orders", "default", False),
+    ({"engine": "Google Meridian 2.2.2"}, MERIDIAN, "orders", "default", False),
+    # One from 0.12.4 goes by what it records, whatever the config says now.
+    ({"outcome": "revenue", "outcome_column": "bookings", "outcome_from": "option"}, HB, "bookings", "option", True),
+    ({"outcome": "revenue", "outcome_column": "orders", "outcome_from": "default"}, {"target_column": "revenue"}, "orders",
+     "default", False)])
+def test_an_older_export_takes_its_column_from_the_config_beside_it(tmp_path, monkeypatch, engine_free, says,  # noqa: F811
+                                                                    config, column, comes_from, money):
+    """So the budget tools, which read no run file, take no spend off orders
+    either (issue 152). These fits are from before 0.12.2, without a data profile."""
+    out = older_export(tmp_path, says, config)
+    got = MMMResults.load(out)
+    assert (got.outcome_column, got.outcome_from, got.money_outcome) == (column, comes_from, money)
+    assert got.outcome == says.get("outcome", "outcome")                                # the label stays the export's own
+    monkeypatch.chdir(out)
+    assert MMMResults.load(".").outcome_column == column                                # opened from inside its folder too
+
+
+REVENUE, ORDERS = {"outcome": "revenue"}, "orders"
+
+
+@pytest.mark.parametrize("says, fitted, config, column, comes_from, money", [
+    # The config is for another outcome now, so it says nothing about this export.
+    (REVENUE, "revenue", HB, "revenue", "", True), (REVENUE, ORDERS, {"target_column": "revenue"}, ORDERS, "", False),
+    (OF_MERIDIAN, "revenue", fitted_on(ORDERS, "non_revenue"), "revenue", "", True),
+    # Without a config, the fit's own file still names the column.
+    (REVENUE, ORDERS, None, ORDERS, "", False), (REVENUE, "revenue", None, "revenue", "", True),
+    # A config of the same outcome says whether somebody chose the label.
+    (REVENUE, ORDERS, HB, ORDERS, "default", False), ({"outcome": "orders"}, "y", {"target_column": "y"}, "y", "option", False),
+    (OF_MERIDIAN, ORDERS, fitted_on(ORDERS, "revenue"), ORDERS, "config", True),
+    (OF_MERIDIAN, "sign_ups", fitted_on("sign_ups", "revenue"), "sign_ups", "default", False),
+    (OF_MERIDIAN, ORDERS, MERIDIAN, ORDERS, "default", False),
+    # For Meridian the column isn't enough. Its config may have priced the orders, and nothing else shows it.
+    (OF_MERIDIAN, ORDERS, None, ORDERS, "", True), (OF_MERIDIAN, ORDERS, HB, ORDERS, "", True),
+    (OF_MERIDIAN, ORDERS, fitted_on("sign_ups", "revenue"), ORDERS, "", True),
+    (OF_MERIDIAN, ORDERS, fitted_on(ORDERS, "non_revenue", revenue_per_kpi="price"), ORDERS, "config", True),
+    # A profile that names no column leaves it to the config.
+    *((REVENUE, [damaged], HB, ORDERS, "default", False)
+      for damaged in ("{", "[]", {}, {"columns": [ORDERS]}, {"columns": {}}, {"columns": {"outcome": None}})),
+    # One from 0.12.4 goes by what it records.
+    ({**REVENUE, "outcome_column": "revenue", "outcome_from": "name"}, ORDERS, HB, "revenue", "name", True)])
+def test_an_older_export_goes_by_the_column_it_was_fitted_on(tmp_path, engine_free, says, fitted, config,  # noqa: F811
+                                                             column, comes_from, money):
+    """init run again in the same folder for orders made an old export of revenue a count."""
+    out = older_export(tmp_path, says, config, fitted)
+    got = MMMResults.load(out)
+    assert (got.outcome_column, got.outcome_from, got.money_outcome) == (column, comes_from, money)
+    record = Recorded.read(out, read_json)                                              # a refresh reads the same
+    assert (record.outcome_column, record.outcome_from) == (column, comes_from)
+
+
+def test_a_run_files_config_is_asked_only_about_its_own_outcome(tmp_path, engine_free):  # noqa: F811
+    model = MMMResults.load(older_export(tmp_path, OF_MERIDIAN, column="orders"))
+    asked = (None, fitted_on("sign_ups", "revenue"), MERIDIAN, fitted_on("orders", "revenue"))
+    assert [outcomes.says_count(model, config) for config in asked] == [None, None, "column", None]
+
+
+def link(place, folder) -> None:
+    """``place`` as a link to a folder; Windows makes one without extra rights only as a junction."""
+    place.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(folder), str(place))
+    else:
+        place.symlink_to(folder, target_is_directory=True)
+
+
+@pytest.mark.parametrize("beside", ["the link", "the folder", "both"])
+def test_a_linked_export_gives_one_answer(tmp_path, engine_free, beside):  # noqa: F811
+    """The budget tools looked for the config beside the folder, the page and
+    a refresh beside the link, so one of them could take orders for money."""
+    out, place = older_export(tmp_path, REVENUE), tmp_path / "links" / "latest"
+    link(place, out)
+    if beside != "the folder":
+        write_json(place.parent / "configs" / "latest.json", HB)
+    if beside != "the link":
+        write_json(out.parent / "configs" / "shop.json", HB if beside == "the folder" else {"target_column": "revenue"})
+    run = {"models": {"shop": {"export": "links/latest"}}}
+    assert outcomes.run_configs(run, tmp_path, read_json) == {"shop": HB}
+    assert MMMResults.load(place).outcome_column == Recorded.read(place, read_json).outcome_column == "orders"

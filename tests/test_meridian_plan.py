@@ -149,7 +149,7 @@ def test_the_config_init_writes_for_orders_can_be_fitted(tmp_path, monkeypatch):
     for a count, and nothing ran the two together (issue 169). The commands
     and the config are as a user has them. Only the sampler is cut short,
     outside the config, so this says nothing about the model's quality."""
-    from rapid_mmm import cli
+    from rapid_mmm import cli, outcomes
     from rapid_mmm.results import MMMResults
     from weekly_files import as_csv, regional
 
@@ -177,6 +177,7 @@ def test_the_config_init_writes_for_orders_can_be_fitted(tmp_path, monkeypatch):
     assert config.read_bytes() == written and fitted[0].input_data.kpi_type == "non_revenue"
 
     r = MMMResults.load(models / "meridian")
-    assert (r.outcome, r.currency) == ("kpi", "EUR") and not r.money_outcome
+    assert (r.outcome, r.outcome_column, r.outcome_from, r.currency) == ("kpi", "orders", "config", "EUR")
+    assert outcomes.says_count(r) == "label" and outcomes.name_of(r) == "orders" and not r.money_outcome
     assert r.list_channels() == ["search", "social", "tv"] and r.total_outcome == pytest.approx(
         sum(row["orders"] for row in rows), rel=1e-3)

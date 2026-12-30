@@ -43,7 +43,7 @@ def _comparable(models: dict[str, MMMResults], budget: dict[str, float]) -> str 
     if files:
         return "they were fitted on different data (" + "; ".join(
             f"{f}: {', '.join(m)}" for f, m in files.items()) + ")"
-    for attr, label in (("currency", "currencies"), ("outcome", "outcomes"), ("period", "periods")):
+    for attr, label in (("currency", "currencies"), ("outcome_label", "outcomes"), ("period", "periods")):
         values = {m: getattr(r, attr) for m, r in models.items()}
         if len({str(v).strip().lower() for v in values.values()}) > 1:
             return f"they cover different {label} (" + ", ".join(
@@ -141,7 +141,7 @@ def _read(counted: dict[str, tuple[MMMResults, dict]], budget: dict[str, float])
     key = "net_change" if net else "total_change"
     value = {m: row[key] for m, row in rows.items()}
     ranges = {m: row.get(f"{key}_ci") for m, row in rows.items()}
-    what = "money" if net else first.outcome
+    what = "money" if net else first.outcome_name
     after = ""
     if net:
         extra = [row["spend_change"] for row in rows.values()]

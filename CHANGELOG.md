@@ -240,6 +240,10 @@ have the details. All data in the repo is synthetic.
   - Meridian still goes by the `kpi_type` in its config. When that makes revenue
     of a column such as `orders`, the fit says so before it starts, and a
     scheduled refresh repeats it in its summary.
+  - A Meridian model fitted on orders as revenue can't be compared with a model of
+    orders or of revenue, since Meridian gave the orders the default priors of
+    money. The dashboard, `compare_models` and the budget tools say so, and call
+    its outcome "orders fitted as revenue".
   - Each export records its outcome column, and whether someone chose the label.
     One that replaces an export from the same fit keeps an outcome and a model
     name that someone gave.
@@ -249,6 +253,14 @@ have the details. All data in the repo is synthetic.
   - From 0.12.0, `init` took amounts such as `order_amount` and `customer_spend`
     for counts. If it did for you, set `"kpi_type"` to `"revenue"` in
     `meridian.json` and export the other models again with `--outcome revenue`.
+
+  If your outcome is a count, export each model again. Until then, an AI app that
+  asks for a model's summary is still told it is revenue, and the spend is still
+  taken off it when the files above aren't there. No new fit is needed, except for
+  Meridian when its config has no `kpi_type` or says `"revenue"`: set it to
+  `"non_revenue"` and fit it again. A column such as `bookings` can hold money.
+  An export from before 0.12.4 doesn't record that you chose `--outcome revenue`
+  for it, so export it once more with that option.
 
   In a Meridian config, `"revenue"` settles nothing for a name that `init`
   couldn't read before 0.12.4, such as `sign_ups`, `Commandes`, `Inscriptions` or

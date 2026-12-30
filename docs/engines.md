@@ -65,7 +65,7 @@ example of each.
 | `interactions.csv` | no | `channel_a,channel_b,lift[,source]`: extra outcome the pair produces together at current spend; `source` is `estimated` (by the model) or `input` (the default) |
 | `interaction_draws.csv` | no | `channel_a,channel_b,draw,lift`: the lift on each posterior draw (hb), so its uncertainty enters scenarios, the optimiser and P(gain) |
 | `creative_summary.csv`, `creative_attributes_effects.csv` | no | Creative effectiveness and attribute effects (hb) |
-| `data_profile.json` | no | Keyed fingerprints of the data per week and channel ([below](#the-data-profile-and-its-secret)); nothing reads it yet |
+| `data_profile.json` | no | Keyed fingerprints of the data per week and channel, and the columns' names ([below](#the-data-profile-and-its-secret)) |
 
 Any CSV may have a `geo` column: rows with an empty geo are national, the
 rest load as one sub-model per geo (the tools' `geo` argument).
@@ -142,12 +142,40 @@ From 0.12.4 an export also records:
 `rapid-mmm-export`, Meridian's export command, needs `--config` for both. It
 also records `"default"` when `kpi_type` was changed after the fit.
 
+An export from before 0.12.4 records neither field. They are looked up in two
+files its fit left:
+
+- **Its column** is in `data_profile.json`, for a fit made with 0.12.2 or later.
+- **Whether someone chose the label** is in its fit config, the one beside the
+  export folder (`configs/<name>.json`, where `rapid-mmm init` puts it). For an
+  older fit, so is the column. That config is read as it is today: if it has
+  named another outcome since that fit, fit or export the model again.
+
+For a Meridian export the column isn't enough. `revenue` is right for orders whose
+config says `"non_revenue"` and names a `revenue_per_kpi` column, and only a
+Meridian config shows that. Without one, the export keeps its label. When its
+config has lost that column since the fit, or the run file names another model's,
+it reads as a count. In each case, export it again with `--config`, naming the
+config it was fitted with.
+
+`list_models`, `get_model_summary` and `get_channel_contribution` give the label
+as it is in the export. To settle such a model:
+
+- **It is a count:** export it again. A Meridian model needs a new fit, with
+  `"kpi_type": "non_revenue"`. Fitted as revenue, it gave orders the default
+  priors of money. So the dashboard, `compare_models` and the budget tools call
+  its outcome "orders fitted as revenue", and say that it can't be compared with
+  the other models.
+- **It is money:** export it again with `--outcome revenue`, or for Meridian with
+  `--config` and `"kpi_type": "revenue"` in that config. When `init` couldn't
+  read the name, only a new name does it for Meridian.
 
 ### The data profile and its secret
 
 From 0.12.2 every fit writes `data_profile.json` beside its export, so a
 later version can say which weeks and channels of the data have changed
-since. **Nothing reads it yet.**
+since. **Nothing reads the fingerprints yet.** Only the name of the outcome's
+column is read, for [an export made before 0.12.4](#the-outcome-money-or-a-count).
 
 - **What it holds:** a fingerprint of each channel's spend per week, of
   the outcome per week (both over every region), and one of all the file's

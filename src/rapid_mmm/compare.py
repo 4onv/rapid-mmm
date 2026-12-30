@@ -534,7 +534,7 @@ def compare_models(models: dict[str, MMMResults],
                            "one story, not fitted on data." if generated else "."))
 
     for attr, label in (("period", "periods"), ("currency", "currencies"),
-                        ("outcome", "outcomes")):
+                        ("outcome_label", "outcomes")):
         values = {m: getattr(r, attr) for m, r in models.items()}
         if len(set(values.values())) > 1:
             warnings.append(f"The models cover different {label} ("
