@@ -226,6 +226,16 @@ have the details. All data in the repo is synthetic.
   `--outcome` or a `--model-name`, give the same ones: without them the export
   says `revenue` and the engine's own name, and a model of orders is then read
   as one of money.
+- **Meridian can be fitted on a count with the config `init` writes**
+  ([issue 169](https://github.com/dataloton/rapid-mmm/issues/169)). From 0.12.0
+  to 0.12.3, `init` wrote `"kpi_type": "non-revenue"`. Meridian spells it
+  `non_revenue` and stopped on the other. `init` now writes Meridian's spelling,
+  and a config with the old one works as it is. The `kpi_type` of a test listed
+  under `calibration` had the same fault from 0.9.0. With Meridian 2.2.2, a file
+  of 151,970 orders now goes from `init` to an export with the same total.
+  Meridian itself takes no test for a model of a count unless its config also
+  names a `revenue_per_kpi` column
+  ([issue 170](https://github.com/dataloton/rapid-mmm/issues/170)).
 - **Health, the dashboard and AI apps work before every engine is fitted**
   ([issue 146](https://github.com/dataloton/rapid-mmm/issues/146)). `init` lists
   four engines in `models.json`, and all three stopped at the first one with no

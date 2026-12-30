@@ -42,6 +42,20 @@ def kind(name: str | None) -> str | None:
     return "count" if words & COUNT else None
 
 
+def of_kpi_type(kpi_type: object) -> str | None:
+    """"money" or "count" for Meridian's ``kpi_type``, None for anything else.
+    Meridian writes a count ``non_revenue``; ``init`` wrote ``non-revenue``
+    from 0.12.0 to 0.12.3 (issue 169)."""
+    return {"revenue": "money", "non_revenue": "count", "non-revenue": "count"}.get(
+        str(kpi_type or "").strip().lower())
+
+
+def meridian_type(kpi_type):
+    """A ``kpi_type`` as Meridian takes it: ``non_revenue`` for a count in
+    either spelling (it refuses the other), and anything else as it is."""
+    return "non_revenue" if of_kpi_type(kpi_type) == "count" else kpi_type
+
+
 def compare(a: str | None, b: str | None, b_kind: str | None = None) -> str:
     """"same", "different" or "unknown" for two outcome names. Two names
     for money are the same outcome; two different counts (orders and

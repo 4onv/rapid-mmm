@@ -649,7 +649,7 @@ def init_on(tmp_path, name, *extra) -> tuple[str, str]:
 @pytest.mark.parametrize("name", ["orders", "conversions"])
 def test_an_outcome_that_counts_things_isnt_read_as_revenue(tmp_path, name):
     kpi, text = init_on(tmp_path, name)
-    assert kpi == "non-revenue"
+    assert kpi == "non_revenue"                      # as Meridian spells it: it refuses "non-revenue"
     assert f"{name} is read as a count" in text and "--kpi-type revenue" in text
     fits = [ln for ln in text.splitlines() if "rapid-mmm-fit" in ln]
     # One name for all four, or their answers can't be compared: Meridian's export says kpi.
@@ -834,4 +834,4 @@ def test_a_competitor_set_as_media_is_said_even_where_the_check_cant_run(retail,
 def test_the_kpi_type_given_wins(tmp_path):
     assert init_on(tmp_path, "orders", "--kpi-type", "revenue")[0] == "revenue"
     kpi, text = init_on(tmp_path, "sales", "--kpi-type", "non-revenue")
-    assert kpi == "non-revenue" and "doesn't say" not in text
+    assert kpi == "non_revenue" and "doesn't say" not in text

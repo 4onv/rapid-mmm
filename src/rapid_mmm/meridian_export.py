@@ -34,7 +34,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import currencies, data_check, data_file, regions
+from . import currencies, data_check, data_file, outcomes, regions
 from .calibrate import pull_for_fit, refuse_registered_rows, stamp
 from .data_changes import PROFILE, read_data, write_profile
 from .errors import UserValueError, require_extra, user_message
@@ -120,7 +120,7 @@ def parse_calibration(tests: list | None) -> list[dict]:
     Each entry: ``channel``, ``roi`` (the test's ROI point estimate),
     ``standard_error``, ``start_date``, ``end_date``, ``total_spend`` (spend
     on the channel during the test) and optional ``kpi_type`` ("revenue" or
-    "non-revenue"; for non-revenue tests ``roi`` is incremental KPI per unit
+    "non_revenue"; for non-revenue tests ``roi`` is incremental KPI per unit
     of spend).
     """
     if not tests:
@@ -160,12 +160,12 @@ def parse_calibration(tests: list | None) -> list[dict]:
                 what=f"{where} ends before it starts ({start} to {end}).",
                 why="a test runs from its start_date to a later end_date.",
                 next_step="swap the two dates, or correct the one that's wrong.")
-        kpi_type = t.get("kpi_type", "revenue")
-        if kpi_type not in ("revenue", "non-revenue"):
+        kpi_type = outcomes.meridian_type(t.get("kpi_type", "revenue"))
+        if kpi_type not in ("revenue", "non_revenue"):
             raise UserValueError(
-                what=f"{where}.kpi_type must be 'revenue' or 'non-revenue', got {kpi_type!r}.",
+                what=f"{where}.kpi_type must be 'revenue' or 'non_revenue', got {kpi_type!r}.",
                 why="Meridian reads a test's roi as revenue or as incremental KPI per unit of spend.",
-                next_step="set kpi_type to 'revenue' or 'non-revenue', or leave it out for revenue.")
+                next_step="set kpi_type to 'revenue' or 'non_revenue', or leave it out for revenue.")
         out.append({"channel": str(t["channel"]), "experiment_roi": float(t["roi"]),
                     "standard_error": se, "start_date": start, "end_date": end,
                     "total_spend": spend, "kpi_type": kpi_type})
@@ -1058,7 +1058,7 @@ def build_model(config: dict):
         data = load.DataFrameDataLoader(
             df=df,
             coord_to_columns=load.CoordToColumns(**coords),
-            kpi_type=config.get("kpi_type", "revenue"),
+            kpi_type=outcomes.meridian_type(config.get("kpi_type", "revenue")),
             **{k: config[k] for k in mapping_keys if k in config},
         ).load()
     regions.check_fitted(data.geo.values, config["csv_path"], geo_column)      # before any sampling

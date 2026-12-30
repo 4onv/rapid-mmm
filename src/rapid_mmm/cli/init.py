@@ -482,12 +482,12 @@ def outcome_type(column: str, given: str | None) -> tuple[str, str]:
     and net figure read a count as money."""
     if given:
         what = "money" if given == "revenue" else "a count, not money"
-        return given, f"The outcome {column} is read as {what}, as --kpi-type {given} says."
+        return outcomes.meridian_type(given), f"The outcome {column} is read as {what}, as --kpi-type {given} says."
     kind = outcomes.kind(column) or ("money" if _plain(column) in FRENCH_MONEY else None)
     if kind == "count":
-        return "non-revenue", (
+        return "non_revenue", (
             f"The outcome {column} is read as a count, not money, from its name, so Meridian's "
-            "kpi_type is non-revenue and spend is never taken off it. If it is money, run this "
+            "kpi_type is non_revenue and spend is never taken off it. If it is money, run this "
             "again with --kpi-type revenue.")
     if kind == "money":
         return "revenue", (f"The outcome {column} is read as money, from its name. If it is a count, "
@@ -523,7 +523,7 @@ class Created:
     out: Path                       # the models folder, in full
     columns: list[str]              # the CSV's columns
     roles: dict                     # as check_roles returns them
-    kpi_type: str                   # Meridian's: "revenue" or "non-revenue"
+    kpi_type: str                   # Meridian's: "revenue" or "non_revenue"
     kpi_note: str                   # the line that says how the outcome is read, and why
     files: list[Path]               # every file written, in order
     data: Path                      # the file the configs name

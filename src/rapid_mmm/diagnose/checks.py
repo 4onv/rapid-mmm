@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .. import competitors, currencies, data_file, missing_weeks, regions
+from .. import competitors, currencies, data_file, missing_weeks, outcomes, regions
 from ..errors import UserValueError
 from ..knowledge import signals
 from . import anomalies, contents, count, panel, questionnaire, readout
@@ -155,7 +155,7 @@ def load(config: str | Path, *, experiments: str | Path | None = None,
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     data_file.check_names(cfg)
     no_spend: list[str] = []
-    kpi_kind = {"revenue": "money", "non_revenue": "count"}.get(cfg.get("kpi_type"))
+    kpi_kind = outcomes.of_kpi_type(cfg.get("kpi_type"))
     if "coord_to_columns" in cfg:                       # a Meridian config
         cc = cfg["coord_to_columns"]
         # Reach-and-frequency channels have their own spend keys; before

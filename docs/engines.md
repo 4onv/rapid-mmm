@@ -396,10 +396,15 @@ conversion lift study), add it to a `calibration` list:
 ```
 
 `roi` is the incremental outcome per unit of spend the test measured, and
-`total_spend` what the channel spent during the test. `kpi_type` defaults to
-`"revenue"`. The tests go to Meridian's `CalibrationBuilder`, which turns them
+`total_spend` what the channel spent during the test. `kpi_type` is `"revenue"`
+(the default) or `"non_revenue"`, for a test that measured a count. The tests go
+to Meridian's `CalibrationBuilder`, which turns them
 into ROI priors for those channels (several tests per channel are combined),
 and the fit uses `media_prior_type: "roi"` unless `model_spec` says otherwise.
+Meridian takes no test, of either type, for a model of a count that has no
+`revenue_per_kpi` column
+([issue 170](https://github.com/dataloton/rapid-mmm/issues/170)): fit such a
+model without calibration, with `"experiments": false`.
 The export records each test, which is how `get_channel_roi` can say a channel
 was calibrated with an experiment. Models exported with `rapid-mmm-export`
 also record calibration when their ROI priors were built this way.
@@ -407,7 +412,9 @@ also record calibration when their ROI priors were built this way.
 **With a `revenue_per_kpi` column** (the model counts orders, say, and gives
 its ROI in revenue), tests from the experiment registry aren't used yet: fit
 without calibration, with `"experiments": false`. In a row you write
-yourself, `roi` must be in revenue.
+yourself, `roi` is in revenue, or in units of the count when the row says
+`"kpi_type": "non_revenue"`. Meridian then turns it into revenue with the mean
+of that column.
 
 **Export a model you already fitted**, for example in a notebook:
 
