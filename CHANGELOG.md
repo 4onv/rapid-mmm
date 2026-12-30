@@ -257,6 +257,9 @@ have the details. All data in the repo is synthetic.
   - Each export records its outcome column, and whether someone chose the label.
     One that replaces an export from the same fit keeps an outcome and a model
     name that someone gave.
+  - A scheduled refresh repeats an outcome only when someone gave it, to the fit
+    or to a later export. A schedule you already have does the same from its next
+    refresh.
   - The same names decide which tests calibrate a model. A test that counted
     `Commandes` was used for a model of `Chiffre d'affaires`, with a note, and is
     now left out. `sign_ups`, `inscriptions` and `reservations` are counts too.
@@ -278,6 +281,11 @@ have the details. All data in the repo is synthetic.
   money, rename it in the data file, then run `rapid-mmm init` and the fit again.
   No client report is built until then.
   [The rule](docs/engines.md#the-outcome-money-or-a-count).
+- **A scheduled refresh builds no client report for a count**
+  ([issue 153](https://github.com/dataloton/rapid-mmm/issues/153)). The report is
+  written for money, and called orders revenue. The refresh now skips it, still
+  builds the dashboard, and says in its summary that it skipped the report and
+  why.
 - **Meridian can be fitted on a count with the config `init` writes**
   ([issue 169](https://github.com/dataloton/rapid-mmm/issues/169)). From 0.12.0
   to 0.12.3, `init` wrote `"kpi_type": "non-revenue"`. Meridian spells it

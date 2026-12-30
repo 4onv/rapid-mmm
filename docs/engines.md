@@ -142,6 +142,12 @@ From 0.12.4 an export also records:
 `rapid-mmm-export`, Meridian's export command, needs `--config` for both. It
 also records `"default"` when `kpi_type` was changed after the fit.
 
+The dashboard shows a count [without a currency](dashboard.md#a-count-such-as-orders),
+the budget tools take no spend off it, and a [scheduled refresh](commands.md#schedule)
+builds no client report for one. All three ask one rule, `outcomes.says_count`: a
+label of `revenue` that nobody chose is a count when the outcome's column plainly
+is one.
+
 An export from before 0.12.4 records neither field. They are looked up in two
 files its fit left:
 
@@ -150,6 +156,9 @@ files its fit left:
   export folder (`configs/<name>.json`, where `rapid-mmm init` puts it). For an
   older fit, so is the column. That config is read as it is today: if it has
   named another outcome since that fit, fit or export the model again.
+
+With no config there, the dashboard and a refresh look in the one that a run file
+names. The budget tools don't read run files.
 
 For a Meridian export the column isn't enough. `revenue` is right for orders whose
 config says `"non_revenue"` and names a `revenue_per_kpi` column, and only a

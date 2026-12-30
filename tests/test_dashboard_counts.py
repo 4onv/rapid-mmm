@@ -21,6 +21,7 @@ import pytest
 
 from dashboard_helpers import E, ROOT, embedded, node, read_page  # noqa: F401  (node is a fixture)
 from rapid_mmm import dashboard, i18n, outcomes
+from rapid_mmm.cli import refresh
 from rapid_mmm.compare import compare_models
 from rapid_mmm.every_model import every_model_answer
 from rapid_mmm.evidence import mta_crosscheck
@@ -414,6 +415,13 @@ def test_only_the_terminal_says_how_to_settle_it(capsys, tmp_path):
     assert [(words in line, words in on_the_page) for words in ("Export pymc", "settle", "--outcome")] == [(True, False)] * 3
     dashboard.main(["--models", source, "--out", str(site), "--langs", "en"])
     assert capsys.readouterr().out.splitlines() == [f"Wrote {page}", line]
+    # A refresh repeats it in its summary, unless the line on its report says it.
+    models, build = Path(source).parent, tmp_path / "build"
+    build.mkdir()
+    assert refresh.build_dashboard({"pymc": models / "pymc"}, None, build / "dashboard") == [line]
+    (models / "report.json").write_text(json.dumps({
+        "client": "Shop", "models": {"pymc": {"export": "pymc", "engine": "pymc"}}}), encoding="utf-8")
+    assert refresh.build_dashboard({"pymc": models / "pymc"}, models / "report.json", build / "dashboard") == []
 
 
 def test_the_budget_tools_take_no_spend_off_an_older_export_either(tmp_path):
@@ -531,13 +539,13 @@ def test_a_run_files_model_goes_by_its_own_config_first(tmp_path, own, shared, c
 
 
 def test_a_samples_answer_key_never_says_what_the_outcome_is(tmp_path):
-    """Named as a run file's config, it is refused by the report's reader, and the page goes without it."""
+    """Named as a run file's config, it is refused by the report's reader, and the page and a refresh go without it."""
     folder = Path(sample_a(tmp_path / "models", pymc=OLDER)).parent
     (folder / "planted_truth.json").write_text('{"target_column": "orders"}', encoding="utf-8")
     (run_file := folder / "report.json").write_text(json.dumps({
         "client": "Shop", "models": {"pymc": {"export": "pymc", "engine": "pymc"}}, "config": "planted_truth.json"}),
         encoding="utf-8")
-    assert dashboard.load_run(run_file).configs == {}
+    assert dashboard.load_run(run_file).configs == {} and refresh.no_report(run_file, "shop") is None
 
 
 @pytest.mark.parametrize("says, config", [
