@@ -240,6 +240,16 @@ have the details. All data in the repo is synthetic.
   - Meridian still goes by the `kpi_type` in its config. When that makes revenue
     of a column such as `orders`, the fit says so before it starts, and a
     scheduled refresh repeats it in its summary.
+  - For a count, only spend has a currency on the dashboard. The page calls the
+    outcome by its column's name, gives its returns three digits, and no longer
+    says whether spend pays back: the models don't know what an order is worth.
+  - An older export that says `revenue` for a column of orders is read as a count
+    too, by the dashboard and the budget tools. They find the column in the files
+    its fit left: `data_profile.json`, from 0.12.2, or the fit config beside the
+    export, where `init` puts it. A Meridian export needs its config there: with
+    `"non_revenue"` and a price for each order (`revenue_per_kpi`), its results are
+    in revenue. The page has a note, the command that builds it says how to settle
+    it, and `net_note` says why no spend is taken off.
   - A Meridian model fitted on orders as revenue can't be compared with a model of
     orders or of revenue, since Meridian gave the orders the default priors of
     money. The dashboard, `compare_models` and the budget tools say so, and call

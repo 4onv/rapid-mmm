@@ -135,6 +135,15 @@ def signed_int(v: float) -> str:
     return "−" + s[1:] if s.startswith("-") and s.strip("-0,") else s.lstrip("-")
 
 
+def three_digits(v: float) -> str:
+    """A number a count brings per unit of spend, with three digits that say
+    something: 0.00813 orders per euro is 0.01 with two decimals, and so is
+    0.00733 (issue 152). ``digits`` in app.js has the same rule."""
+    if not math.isfinite(v):
+        return f"{v:.2f}"
+    return f"{v:.{min(10, max(0, 2 - int(f'{v:.2e}'.split('e')[1])))}f}"
+
+
 def interpolate(points: Points, spend: float, method: str = "pchip") -> float:
     """Incremental outcome at ``spend`` on a response curve.
 
@@ -938,7 +947,8 @@ class MMMResults:
                 q = (t["converted_prior"] or {}).get("q05_q50_q95") or []
                 p = f"experiment {t.get('experiment')}"
                 if len(q) == 3:
-                    p += f", converted into an ROI prior with median {q[1]:.2f} (90% {q[0]:.2f} to {q[2]:.2f})"
+                    low, median, high = map(self.per_unit, q)
+                    p += f", converted into an ROI prior with median {median} (90% {low} to {high})"
                 parts.append(p)
                 continue
             if "in_model" in t:            # hb's and PyMC-Marketing's in-model test
@@ -952,9 +962,9 @@ class MMMResults:
                           f"(90% {signed_int(pl['ci'][0])} to {signed_int(pl['ci'][1])})")
                 parts.append(p)
                 continue
-            p = f"lift test ROI {t['experiment_roi']:.2f}"
+            p = f"lift test ROI {self.per_unit(t['experiment_roi'])}"
             if t.get("standard_error") is not None:
-                p += f" (SE {t['standard_error']:.2f})"
+                p += f" (SE {self.per_unit(t['standard_error'])})"
             if t.get("start_date") and t.get("end_date"):
                 p += f", {t['start_date']} to {t['end_date']}"
             parts.append(p)
@@ -1289,6 +1299,10 @@ class MMMResults:
         """The outcome in a sentence: its label, or its column's name when
         the export calls a count revenue."""
         return self.outcome_column if outcomes.says_count(self) == "column" else self.outcome
+
+    def per_unit(self, v: float) -> str:
+        """A return per unit of spend, in a sentence: a count's needs three digits."""
+        return three_digits(v) if outcomes.says_count(self) else f"{v:.2f}"
 
     def _net_note(self, extra: float) -> str:
         """What a change in total spend means for the figures beside it."""

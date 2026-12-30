@@ -612,7 +612,8 @@ language the page opens in; `--langs`, the ones its menu offers, default
 all). Without a source
 it builds the bundled sample's page (about half a minute). It shows the
 models fitted so far, and ends with the name and the fit command of each one
-that isn't fitted yet.
+that isn't fitted yet. When it shows a count where an export says revenue, it
+also prints [how to settle that](engines.md#the-outcome-money-or-a-count).
 [dashboard.md](dashboard.md) describes the page.
 
 ## schedule
