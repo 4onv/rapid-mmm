@@ -346,9 +346,9 @@ number.
    ```
 
 4. [ ] **CI is green on the pull request before merging.** CI installs
-   only `.[dev]` in a clean environment, so it catches what a local run
-   misses (a missing dev dependency, an absolute path in a saved
-   model). v0.9.0 merged with CI red for both reasons.
+   only `.[dev,report]` in a clean environment, so it catches what a
+   local run misses (a missing dev dependency, an absolute path in a
+   saved model). v0.9.0 merged with CI red for both reasons.
 
    ```powershell
    & $gh pr checks <n> --watch
