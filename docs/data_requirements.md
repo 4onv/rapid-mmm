@@ -122,6 +122,12 @@ engine accepts.
   - a dark run of 26 weeks or more;
   - on air under 10% of weeks;
   - within-geo variation (CV) under 0.10.
+
+  The last two warnings show an extra decimal when rounding would put
+  the figure at the limit. For example, 15 of 156 weeks reads 9.6%.
+  If the extra decimal still leaves the two figures equal, the warning
+  says “just under” the limit.
+
 - Whether channels move together (`collinearity.*`):
   - pairs with |r| ≥ 0.5 within geo, or ≥ 0.6 nationally, raw and after
     carryover;
