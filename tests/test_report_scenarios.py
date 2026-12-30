@@ -463,6 +463,8 @@ def test_e_renders_with_the_test_constraints(tmp_path):
     """Stage 1b's done criterion: business E's report, appendix included,
     renders with the constraints from the test config, and the slides say
     what the constraints did."""
+    if not REQUIRED:
+        pytest.importorskip("pptx")
     from rapid_mmm.report import appendix as A
     from rapid_mmm.report import business, render
     from rapid_mmm.report.model import Report

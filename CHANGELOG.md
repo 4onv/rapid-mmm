@@ -16,6 +16,12 @@ have the details. All data in the repo is synthetic.
 
 ### Fixed
 
+- **The scenario render test now skips without python-pptx**
+  ([issue 124](https://github.com/dataloton/rapid-mmm/issues/124)).
+  Without the `report` extra it reports a skip with the reason instead of
+  failing with `ModuleNotFoundError`; CI still requires it through
+  `REQUIRE_REPORT=1`.
+
 - **The client report now counts all of a channel's spend columns**
   ([issue 142](https://github.com/dataloton/rapid-mmm/issues/142)). For models
   fitted per creative, the media investment, business context, spend
